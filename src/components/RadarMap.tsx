@@ -12,6 +12,7 @@ import { useLightningLayer } from './lightningLayer';
 import { useRegionalRadarLayer } from './regionalRadarLayer';
 import { useWindLayer } from './windLayer';
 import { useSatelliteOverlay } from './satelliteOverlay';
+import { useStationsLayer } from './stationsLayer';
 import { NEARBY_CITIES } from '../cities';
 
 const RAIN_COLOR: Record<RainLevel, string> = {
@@ -176,6 +177,24 @@ export const RadarMap: React.FC<RadarMapProps> = ({
       return !v;
     });
   const satAt = useSatelliteOverlay(mapInstance, showSat && !isNowcast);
+  // Estações da Defesa Civil (chuva 24 h, vento, rajada); começa desligado; escolha salva
+  const [showSta, setShowSta] = useState(() => {
+    try {
+      return localStorage.getItem('stationsOn') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleSta = () =>
+    setShowSta((v) => {
+      try {
+        localStorage.setItem('stationsOn', v ? '0' : '1');
+      } catch {
+        /* sem armazenamento: vale só nesta sessão */
+      }
+      return !v;
+    });
+  const staAt = useStationsLayer(mapInstance, showSta);
   const windAt = useWindLayer(mapInstance, showWind, baseMapType === 'osm' || baseMapType === 'topo');
   const regionalAt = useRegionalRadarLayer(mapInstance, showRegional && !isNowcast, RADAR_COORDS, radarMeta.rangeKm || 250, opacity / 100);
 
@@ -553,6 +572,20 @@ export const RadarMap: React.FC<RadarMapProps> = ({
             🛰️ Nuvens {showSat
               ? satAt
                 ? `· ${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(satAt))} · ocultar`
+                : '· carregando…'
+              : '· mostrar'}
+          </button>
+          <button
+            onClick={toggleSta}
+            aria-pressed={showSta}
+            title={showSta ? 'Esconder as estações da Defesa Civil' : 'Mostrar a chuva das últimas 24 h nas estações da Defesa Civil (toque numa estação para ver vento e rajada)'}
+            className={`rounded-full border bg-[#050b18]/85 px-2.5 py-1 font-mono text-[10.5px] shadow-lg whitespace-nowrap cursor-pointer ${
+              showSta ? 'border-cyan-300/50 text-cyan-200' : 'border-white/15 text-slate-400'
+            }`}
+          >
+            📍 Estações {showSta
+              ? staAt
+                ? `· chuva 24 h · ${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(staAt))} · ocultar`
                 : '· carregando…'
               : '· mostrar'}
           </button>
