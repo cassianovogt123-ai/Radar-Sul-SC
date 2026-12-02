@@ -11,6 +11,7 @@ import { jumpTime, type LightningJump } from '../services/lightningJump';
 import { useLightningLayer } from './lightningLayer';
 import { useRegionalRadarLayer } from './regionalRadarLayer';
 import { useWindLayer } from './windLayer';
+import { useSatelliteOverlay } from './satelliteOverlay';
 import { NEARBY_CITIES } from '../cities';
 
 const RAIN_COLOR: Record<RainLevel, string> = {
@@ -157,6 +158,24 @@ export const RadarMap: React.FC<RadarMapProps> = ({
       }
       return !v;
     });
+  // Nuvens do satélite por baixo do radar (começa desligado; escolha salva)
+  const [showSat, setShowSat] = useState(() => {
+    try {
+      return localStorage.getItem('satOn') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleSat = () =>
+    setShowSat((v) => {
+      try {
+        localStorage.setItem('satOn', v ? '0' : '1');
+      } catch {
+        /* sem armazenamento: vale só nesta sessão */
+      }
+      return !v;
+    });
+  const satAt = useSatelliteOverlay(mapInstance, showSat && !isNowcast);
   const windAt = useWindLayer(mapInstance, showWind, baseMapType === 'osm' || baseMapType === 'topo');
   const regionalAt = useRegionalRadarLayer(mapInstance, showRegional && !isNowcast, RADAR_COORDS, radarMeta.rangeKm || 250, opacity / 100);
 
@@ -520,6 +539,20 @@ export const RadarMap: React.FC<RadarMapProps> = ({
             💨 Vento {showWind
               ? windAt
                 ? `· ${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(windAt))} · ocultar`
+                : '· carregando…'
+              : '· mostrar'}
+          </button>
+          <button
+            onClick={toggleSat}
+            aria-pressed={showSat}
+            title={showSat ? 'Esconder as nuvens do satélite' : 'Mostrar as nuvens do satélite GOES-19 por baixo do radar'}
+            className={`rounded-full border bg-[#050b18]/85 px-2.5 py-1 font-mono text-[10.5px] shadow-lg whitespace-nowrap cursor-pointer ${
+              showSat ? 'border-slate-200/50 text-slate-100' : 'border-white/15 text-slate-400'
+            }`}
+          >
+            🛰️ Nuvens {showSat
+              ? satAt
+                ? `· ${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(satAt))} · ocultar`
                 : '· carregando…'
               : '· mostrar'}
           </button>
