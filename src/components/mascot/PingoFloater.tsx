@@ -131,7 +131,14 @@ export const PingoFloater: React.FC = () => {
     if (collapsed) return;
     const t = window.setTimeout(() => {
       doAction('wave');
-      showBubble('Oi! Eu sou o Pingo 🐱☂️ Toque em mim para aprender a se proteger de desastres.', 7000, 'joy');
+      let seen = false;
+      try {
+        seen = localStorage.getItem('pingoHello') === '1';
+        localStorage.setItem('pingoHello', '1');
+      } catch {
+        /* sem armazenamento: mostra sempre */
+      }
+      if (!seen) showBubble('Oi! Eu sou o Pingo 🐱☂️ Toque em mim para aprender a se proteger de desastres.', 7000, 'joy');
     }, 2500);
     return () => window.clearTimeout(t);
     // só na primeira montagem

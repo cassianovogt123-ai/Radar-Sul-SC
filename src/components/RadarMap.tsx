@@ -260,14 +260,16 @@ export const RadarMap: React.FC<RadarMapProps> = ({
           <span class="absolute w-9 h-9 rounded-full bg-cyan-400/20 animate-ping"></span>
           <span class="absolute w-7 h-7 rounded-full border border-cyan-300/50"></span>
           <div class="w-4 h-4 rounded-full bg-cyan-300 border-2 border-[#050b18] shadow-[0_0_14px_3px_rgba(34,211,238,0.7)]"></div>
-          <div class="absolute -top-9 whitespace-nowrap rounded-full border border-cyan-300/40 bg-[#050b18]/90 px-2.5 py-1 font-mono text-[10px] font-semibold tracking-wide text-cyan-200 shadow-lg">
-            RADAR CHAPECÓ
-          </div>
         </div>
       `,
       iconSize: [20, 20],
       iconAnchor: [10, 10],
     });
+
+    // Longe (zoom < 9) os nomes das cidades sem alerta somem para não se encostarem; o ponto continua
+    const markFar = () => map.getContainer().classList.toggle('map-far', map.getZoom() < 9);
+    markFar();
+    map.on('zoomend', markFar);
 
     const towerMarker = L.marker(RADAR_COORDS, { icon: radarTowerIcon, zIndexOffset: 1000 }).addTo(map);
     towerMarker.bindPopup(`
@@ -321,6 +323,7 @@ export const RadarMap: React.FC<RadarMapProps> = ({
       }
 
       const isItapiranga = city.name === 'Itapiranga';
+      const minor = !isCenter && !isItapiranga && threatLevel === 'verde';
 
       const cityIcon = L.divIcon({
         className: 'city-pin',
@@ -330,7 +333,7 @@ export const RadarMap: React.FC<RadarMapProps> = ({
               ${pulseRing}
               <div class="w-2.5 h-2.5 rounded-full ${isCenter ? 'bg-amber-400 ring-2 ring-amber-300/60' : threatDotBg} border border-[#050b18] shadow"></div>
             </div>
-            <div class="absolute top-3.5 whitespace-nowrap rounded-full bg-[#050b18]/85 backdrop-blur-sm text-[10px] leading-none ${threatText} px-2 py-1 border ${isItapiranga ? 'border-cyan-300/70' : 'border-white/10'} shadow-md">
+            <div class="${minor ? 'city-minor ' : ''}absolute top-3.5 whitespace-nowrap rounded-full bg-[#050b18]/85 backdrop-blur-sm text-[10px] leading-none ${threatText} px-2 py-1 border ${isItapiranga ? 'border-cyan-300/70' : 'border-white/10'} shadow-md">
               ${city.name} <span class="text-slate-500">${city.state}</span>
             </div>
           </div>
@@ -532,7 +535,7 @@ export const RadarMap: React.FC<RadarMapProps> = ({
       )}
 
       {!isNowcast && (
-        <div className="absolute top-[6.75rem] left-3 right-[4.25rem] sm:top-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:max-w-[calc(100%-27rem)] z-[500] flex gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap sm:justify-center">
+        <div className="absolute top-[6.75rem] left-3 right-[4.25rem] sm:top-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:max-w-[calc(100%-27rem)] z-[500] flex gap-1.5 overflow-x-auto no-scrollbar pr-6 [mask-image:linear-gradient(to_right,black_80%,transparent)] sm:pr-0 sm:[mask-image:none] sm:flex-wrap sm:justify-center">
           {[
             { on: showRegional, click: toggleRegional, label: '🌎 Outras regiões', at: regionalAt, cls: 'border-sky-300/60 text-sky-100', title: 'Chuva dos radares de outras regiões (RainViewer)' },
             { on: showSta, click: toggleSta, label: '📍 Estações', at: staAt, extra: 'chuva 24 h', cls: 'border-cyan-300/60 text-cyan-100', title: 'Chuva das últimas 24 h nas estações da Defesa Civil (toque numa estação para ver vento e rajada)' },

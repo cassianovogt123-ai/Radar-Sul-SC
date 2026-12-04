@@ -208,3 +208,6 @@ select:focus-visible {
 /* Linha de botões que rola de lado sem barra visível */
 .no-scrollbar{scrollbar-width:none}
 .no-scrollbar::-webkit-scrollbar{display:none}
+
+/* Mapa afastado: esconde os nomes das cidades sem alerta (os pontos continuam) */
+.map-far .city-minor{display:none}
