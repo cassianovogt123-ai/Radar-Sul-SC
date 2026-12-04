@@ -21,7 +21,7 @@ export const DbzLegend: React.FC = () => {
         className="w-full flex items-center justify-between gap-2 cursor-pointer"
         title="Ver o significado de cada faixa"
       >
-        <span className="eyebrow">Refletividade · dBZ</span>
+        <span className="text-[12px] font-semibold text-slate-200">Intensidade da chuva</span>
         <ChevronDown
           className={`w-3.5 h-3.5 text-slate-400 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
         />
@@ -32,12 +32,11 @@ export const DbzLegend: React.FC = () => {
           <div key={s.dbz} className="flex-1" style={{ backgroundColor: s.color }} title={`${s.dbz} dBZ · ${s.label}`} />
         ))}
       </div>
-      <div className="mt-1.5 flex font-mono text-[10px] text-slate-400 tabular-nums">
-        {STEPS.map((s) => (
-          <span key={s.dbz} className="flex-1 text-center">
-            {s.dbz}
-          </span>
-        ))}
+      <div className="mt-1.5 flex justify-between text-[11px] text-slate-300">
+        <span>Fraca</span>
+        <span>Moderada</span>
+        <span>Forte</span>
+        <span>Granizo</span>
       </div>
 
       {isExpanded && (

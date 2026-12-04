@@ -532,77 +532,33 @@ export const RadarMap: React.FC<RadarMapProps> = ({
       )}
 
       {!isNowcast && (
-        <div className="absolute top-[6.75rem] sm:top-4 left-1/2 -translate-x-1/2 z-[500] flex flex-col items-center gap-1.5">
-          <button
-            onClick={toggleRegional}
-            aria-pressed={showRegional}
-            title={showRegional ? 'Esconder os radares de fora do alcance de Chapecó (fonte: RainViewer)' : 'Mostrar a chuva dos radares de outras regiões (fonte: RainViewer)'}
-            className={`rounded-full border bg-[#050b18]/85 px-2.5 py-1 font-mono text-[10.5px] shadow-lg whitespace-nowrap cursor-pointer ${
-              showRegional ? 'border-sky-300/50 text-sky-200' : 'border-white/15 text-slate-400'
-            }`}
-          >
-            🌎 Outras regiões {showRegional
-              ? regionalAt
-                ? `· ${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(regionalAt))} · ocultar`
-                : '· carregando…'
-              : '· mostrar'}
-          </button>
-          <button
-            onClick={toggleWind}
-            aria-pressed={showWind}
-            title={showWind ? 'Esconder a animação do vento' : 'Mostrar o vento (direção e força reais, Open-Meteo)'}
-            className={`rounded-full border bg-[#050b18]/85 px-2.5 py-1 font-mono text-[10.5px] shadow-lg whitespace-nowrap cursor-pointer ${
-              showWind ? 'border-white/40 text-white' : 'border-white/15 text-slate-400'
-            }`}
-          >
-            💨 Vento {showWind
-              ? windAt
-                ? `· ${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(windAt))} · ocultar`
-                : '· carregando…'
-              : '· mostrar'}
-          </button>
-          <button
-            onClick={toggleSat}
-            aria-pressed={showSat}
-            title={showSat ? 'Esconder as nuvens do satélite' : 'Mostrar as nuvens do satélite GOES-19 por baixo do radar'}
-            className={`rounded-full border bg-[#050b18]/85 px-2.5 py-1 font-mono text-[10.5px] shadow-lg whitespace-nowrap cursor-pointer ${
-              showSat ? 'border-slate-200/50 text-slate-100' : 'border-white/15 text-slate-400'
-            }`}
-          >
-            🛰️ Nuvens {showSat
-              ? satAt
-                ? `· ${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(satAt))} · ocultar`
-                : '· carregando…'
-              : '· mostrar'}
-          </button>
-          <button
-            onClick={toggleSta}
-            aria-pressed={showSta}
-            title={showSta ? 'Esconder as estações da Defesa Civil' : 'Mostrar a chuva das últimas 24 h nas estações da Defesa Civil (toque numa estação para ver vento e rajada)'}
-            className={`rounded-full border bg-[#050b18]/85 px-2.5 py-1 font-mono text-[10.5px] shadow-lg whitespace-nowrap cursor-pointer ${
-              showSta ? 'border-cyan-300/50 text-cyan-200' : 'border-white/15 text-slate-400'
-            }`}
-          >
-            📍 Estações {showSta
-              ? staAt
-                ? `· chuva 24 h · ${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(staAt))} · ocultar`
-                : '· carregando…'
-              : '· mostrar'}
-          </button>
-          <button
-            onClick={toggleLightning}
-            aria-pressed={showLightning}
-            title={showLightning ? 'Esconder os raios' : 'Mostrar os raios detectados pelo satélite'}
-            className={`rounded-full border bg-[#050b18]/85 px-2.5 py-1 font-mono text-[10.5px] shadow-lg whitespace-nowrap cursor-pointer ${
-              showLightning ? 'border-yellow-300/50 text-yellow-200' : 'border-white/15 text-slate-400'
-            }`}
-          >
-            ⚡ Raios {showLightning
-              ? lightningAt
-                ? `· últimos 5 min · ${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(lightningAt))} · ocultar`
-                : '· nenhum agora · ocultar'
-              : '· mostrar'}
-          </button>
+        <div className="absolute top-[6.75rem] left-3 right-[4.25rem] sm:top-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:max-w-[calc(100%-27rem)] z-[500] flex gap-1.5 overflow-x-auto no-scrollbar sm:flex-wrap sm:justify-center">
+          {[
+            { on: showRegional, click: toggleRegional, label: '🌎 Outras regiões', at: regionalAt, cls: 'border-sky-300/60 text-sky-100', title: 'Chuva dos radares de outras regiões (RainViewer)' },
+            { on: showSta, click: toggleSta, label: '📍 Estações', at: staAt, extra: 'chuva 24 h', cls: 'border-cyan-300/60 text-cyan-100', title: 'Chuva das últimas 24 h nas estações da Defesa Civil (toque numa estação para ver vento e rajada)' },
+            { on: showLightning, click: toggleLightning, label: '⚡ Raios', at: lightningAt, extra: 'últimos 5 min', empty: 'nenhum agora', cls: 'border-yellow-300/60 text-yellow-100', title: 'Raios detectados pelo satélite' },
+            { on: showWind, click: toggleWind, label: '💨 Vento', at: windAt, cls: 'border-white/50 text-white', title: 'Animação do vento (direção e força reais, Open-Meteo)' },
+            { on: showSat, click: toggleSat, label: '🛰️ Nuvens', at: satAt, cls: 'border-slate-200/60 text-slate-100', title: 'Nuvens do satélite GOES-19 por baixo do radar' },
+          ].map((c) => (
+            <button
+              key={c.label}
+              onClick={c.click}
+              aria-pressed={c.on}
+              title={`${c.on ? 'Esconder' : 'Mostrar'}: ${c.title}`}
+              className={`shrink-0 rounded-full border bg-[#050b18]/90 px-3 py-1.5 text-[12px] font-medium shadow-lg whitespace-nowrap cursor-pointer ${
+                c.on ? c.cls : 'border-white/15 text-slate-400'
+              }`}
+            >
+              {c.label}
+              {c.on && (
+                <span className="ml-1 font-normal opacity-75">
+                  {c.at
+                    ? `${c.extra ? `${c.extra} · ` : ''}${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(c.at))}`
+                    : c.empty || '…'}
+                </span>
+              )}
+            </button>
+          ))}
         </div>
       )}
 
