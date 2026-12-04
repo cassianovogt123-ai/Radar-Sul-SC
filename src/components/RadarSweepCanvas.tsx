@@ -23,6 +23,8 @@ interface RadarSweepCanvasProps {
 // seguida. Fora dessa faixa (inclusive à frente da linha) fica oculta.
 // Ex.: 50° ≈ 2,8 s visível por volta a 3 RPM.
 const ECHO_FADE_DEG = 50;
+// Fora da fatia recém-varrida a chuva continua visível (só um pouco mais apagada).
+const ECHO_FLOOR = 0.8;
 
 /** Resolução angular da detecção de nuvens (0,5°). */
 const PING_BINS = 720;
@@ -358,28 +360,13 @@ export const RadarSweepCanvas: React.FC<RadarSweepCanvasProps> = ({
             // Gradiente cônico começa na linha e gira no sentido horário:
             // logo à frente da linha = oculto; chegando de volta na linha = 100%.
             const g = (ectx as any).createConicGradient(lineRad, cx, cy) as CanvasGradient;
-            g.addColorStop(0, 'rgba(0,0,0,0)');
-            g.addColorStop(hiddenFrac, 'rgba(0,0,0,0)');
+            g.addColorStop(0, `rgba(0,0,0,${ECHO_FLOOR})`);
+            g.addColorStop(hiddenFrac, `rgba(0,0,0,${ECHO_FLOOR})`);
             g.addColorStop(1, 'rgba(0,0,0,1)');
             ectx.fillStyle = g;
             ectx.fillRect(0, 0, viewW, viewH);
-          } else {
-            // Fallback para WebViews antigos: fatias com alfa decrescente
-            const maskR = Math.hypot(viewW, viewH) + radius;
-            const slices = 90;
-            const fadeRad = (ECHO_FADE_DEG * Math.PI) / 180;
-            const step = fadeRad / slices;
-            for (let i = 0; i < slices; i++) {
-              const a0 = lineRad - (i + 1) * step;
-              const a1 = lineRad - i * step + 0.004;
-              ectx.beginPath();
-              ectx.moveTo(cx, cy);
-              ectx.arc(cx, cy, maskR, a0, a1);
-              ectx.closePath();
-              ectx.fillStyle = `rgba(0,0,0,${1 - (i + 0.5) / slices})`;
-              ectx.fill();
-            }
           }
+          // WebViews antigos sem gradiente cônico: mostra a chuva inteira, sem máscara
           ectx.globalCompositeOperation = 'source-over';
 
           ctx.setTransform(1, 0, 0, 1, 0, 0);

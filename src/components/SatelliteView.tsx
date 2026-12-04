@@ -323,7 +323,7 @@ export const SatelliteView: React.FC<SatelliteViewProps> = ({ nowcast = null, no
       setStatus('ok');
     } catch (err: any) {
       setTimes([]);
-      setErrorMsg(err?.message || 'Falha ao consultar as imagens de satélite.');
+      setErrorMsg(/fetch|network|load/i.test(String(err?.message)) ? 'Sem conexão com o servidor do satélite' : err?.message || 'Falha ao consultar as imagens de satélite.');
       setStatus('error');
     }
   }, [product]);

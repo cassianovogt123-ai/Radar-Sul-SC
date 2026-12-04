@@ -204,3 +204,7 @@ select:focus-visible {
   box-shadow: none;
 }
 .leaflet-tooltip.jump-label::before { display: none; }
+
+/* Linha de botões que rola de lado sem barra visível */
+.no-scrollbar{scrollbar-width:none}
+.no-scrollbar::-webkit-scrollbar{display:none}
