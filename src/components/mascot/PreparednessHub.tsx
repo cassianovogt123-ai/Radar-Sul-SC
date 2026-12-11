@@ -100,7 +100,7 @@ export const PreparednessHub: React.FC<PreparednessHubProps> = ({ onClose, tipsO
         role="dialog"
         aria-modal="true"
         aria-label="Guia de prevenção de desastres com o Pingo"
-        className="bg-[#0a1324] border border-white/10 rounded-t-3xl sm:rounded-3xl w-full sm:max-w-2xl max-h-[92dvh] sm:h-[min(760px,92dvh)] flex flex-col shadow-2xl text-slate-200 pb-[env(safe-area-inset-bottom)]"
+        className="bg-[#fffdf9] border border-white/10 rounded-t-3xl sm:rounded-3xl w-full sm:max-w-2xl max-h-[92dvh] sm:h-[min(760px,92dvh)] flex flex-col shadow-2xl text-slate-200 pb-[env(safe-area-inset-bottom)]"
       >
         {/* Topo */}
         <div className="flex items-center gap-2 px-4 pt-3.5 pb-2">
@@ -143,7 +143,7 @@ export const PreparednessHub: React.FC<PreparednessHubProps> = ({ onClose, tipsO
             key={speech}
             role="status"
             aria-live="polite"
-            className="pingo-bubble-in relative flex-1 mb-3 rounded-2xl rounded-bl-md bg-[#fff6e8] text-slate-800 px-3.5 py-2.5 text-[13px] leading-snug font-medium shadow-lg"
+            className="pingo-bubble-in relative flex-1 mb-3 rounded-2xl rounded-bl-md bg-[#fff6e8] text-[#2b1d05] px-3.5 py-2.5 text-[13px] leading-snug font-medium shadow-lg"
           >
             <span className="absolute -left-1.5 bottom-2 w-3 h-3 rotate-45 bg-[#fff6e8]" aria-hidden="true" />
             <span className="relative">{speech}</span>
@@ -362,7 +362,7 @@ const ScenarioView: React.FC<{
                         <span className="text-[13px] font-semibold text-white">{c.title}</span>
                         <span
                           className={`grid place-items-center w-5 h-5 rounded-full border shrink-0 ${
-                            ok ? 'bg-emerald-400 border-emerald-300 text-slate-900' : 'border-white/25'
+                            ok ? 'bg-emerald-400 border-emerald-300 text-[#1b1e22]' : 'border-white/25'
                           }`}
                         >
                           {ok && <Check className="w-3 h-3" strokeWidth={3} />}
@@ -611,7 +611,7 @@ const KitView: React.FC<{ say: (t: string, m?: PingoMood, a?: PingoAction | null
                 {(isPacked || isOut) && (
                   <span
                     className={`absolute top-1 right-1 grid place-items-center w-4 h-4 rounded-full text-[9px] font-bold ${
-                      isPacked ? 'bg-emerald-400 text-slate-900' : 'bg-rose-400 text-slate-900'
+                      isPacked ? 'bg-emerald-400 text-[#1b1e22]' : 'bg-rose-400 text-[#1b1e22]'
                     }`}
                     aria-hidden="true"
                   >

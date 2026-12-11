@@ -108,7 +108,7 @@ export const HomePanel: React.FC<Props> = (p) => {
   }, [summary]);
 
   const block =
-    'flex flex-col gap-0.5 rounded-[18px] bg-white px-4 py-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.05),0_6px_18px_rgba(0,0,0,0.06)] cursor-pointer';
+    'flex flex-col gap-0.5 rounded-[18px] bg-[#fff] px-4 py-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.05),0_6px_18px_rgba(0,0,0,0.06)] cursor-pointer';
 
   return (
     <div className={`fixed inset-0 z-[900] ${p.hidden ? 'hidden' : ''} overflow-y-auto bg-[#f7f5f0] text-[#22262b] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]`}>
@@ -125,7 +125,7 @@ export const HomePanel: React.FC<Props> = (p) => {
             onClick={p.onToggleAudio}
             aria-pressed={p.isAudioEnabled}
             aria-label={p.isAudioEnabled ? 'Desligar alerta sonoro' : 'Ligar alerta sonoro'}
-            className="grid h-11 w-11 place-items-center rounded-full border border-[#e4dfd5] bg-white text-[#2e6a8a] shadow-sm cursor-pointer"
+            className="grid h-11 w-11 place-items-center rounded-full border border-[#e4dfd5] bg-[#fff] text-[#2e6a8a] shadow-sm cursor-pointer"
           >
             {p.isAudioEnabled ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5 text-[#8a8f96]" />}
           </button>
@@ -141,7 +141,7 @@ export const HomePanel: React.FC<Props> = (p) => {
 
         <button
           onClick={p.onOpenRadar}
-          className="flex h-14 items-center justify-center gap-2 rounded-full bg-[#2e6a8a] text-[15px] font-semibold text-white cursor-pointer"
+          className="flex h-14 items-center justify-center gap-2 rounded-full bg-[#2e6a8a] text-[15px] font-semibold text-[#fff] cursor-pointer"
         >
           <Maximize2 className="h-4 w-4" />
           Abrir o radar
