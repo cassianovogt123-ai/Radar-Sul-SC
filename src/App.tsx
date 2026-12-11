@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { RadarMap } from './components/RadarMap';
 import { DbzLegend } from './components/DbzLegend';
 import { RadarFrame, RadarMetadata, ConnectionStatus } from './types/radar';
-import { RefreshCw, Play, Pause, Radio, Volume1, Volume2, VolumeX, MessageSquare, X } from 'lucide-react';
+import { RefreshCw, Play, Pause, Radio, Volume1, Volume2, VolumeX, MessageSquare, X, LayoutGrid } from 'lucide-react';
 import { unlockAudio, playRadarAlertChime, playApproachAlertChime, playSonarPing } from './utils/audio';
 declare const __APP_VERSION__: string;
 import { fetchLatestRadarData, fetchPreviousRadarFrame, previousRadarFrameInfo } from './services/radarDirect';
@@ -23,6 +23,7 @@ import { PingoFloater } from './components/mascot/PingoFloater';
 import { HydroView } from './components/HydroView';
 import { SentinelView } from './components/SentinelView';
 import { UpdateGate } from './components/UpdateGate';
+import { HomePanel } from './components/HomePanel';
 import { NEARBY_CITIES } from './components/RadarMap';
 import { CHAPECO_RADAR_META } from './cities';
 import { getMyCity, setMyCity as saveMyCity, syncMyCity } from './services/myCity';
@@ -165,7 +166,11 @@ export default function App() {
   // Linha do tempo: varreduras reais da última hora (passo negativo = minutos atrás → posição na lista)
   const [pastSteps, setPastSteps] = useState<{ min: number; k: number }[]>([]);
   const [pastFrame, setPastFrame] = useState<{ min: number; imageUrl: string; timestamp: number } | null>(null);
-  const [rainArrivalCenter, setRainArrivalCenter] = useState<RainArrival | null>(null);
+  const [rainArrivalCity, setRainArrivalCity] = useState<RainArrival | null>(null);
+  // Cidade do usuário: só ela recebe o aviso de tempestade severa com o app fechado
+  const [myCity, setMyCityState] = useState<string>(getMyCity);
+  // Abre no painel em blocos; o radar abre em tela cheia pelo botão
+  const [view, setView] = useState<'painel' | 'radar'>('painel');
   const shownPast = nowcastLead < 0 && pastFrame?.min === nowcastLead ? pastFrame : null;
   const timelineLead = nowcastLead > 0 ? (nowcastFrame ? nowcastLead : 0) : nowcastLead;
 
@@ -352,22 +357,22 @@ export default function App() {
     };
   }, [nowcastLead, pastSteps, currentFrame?.filename]);
 
-  // "Quando chega a chuva" em Chapecó: varredura atual + quadros da previsão imediata
+  // "Quando chega a chuva" na cidade do usuário: varredura atual + quadros da previsão imediata
+  const myCityInfo = NEARBY_CITIES.find((c) => c.name === myCity) ?? NEARBY_CITIES.find((c) => c.isCenter) ?? NEARBY_CITIES[0];
   useEffect(() => {
     const url = currentFrame?.imageUrl;
     if (!url || (currentFrame?.ageMinutes ?? 0) > 45) {
-      setRainArrivalCenter(null);
+      setRainArrivalCity(null);
       return;
     }
     let alive = true;
-    const center = NEARBY_CITIES.find((c) => c.isCenter) ?? NEARBY_CITIES[0];
-    rainArrival(url, nowcast, CHAPECO_RADAR_META, center.coords)
-      .then((r) => alive && setRainArrivalCenter(r))
+    rainArrival(url, nowcast, CHAPECO_RADAR_META, myCityInfo.coords)
+      .then((r) => alive && setRainArrivalCity(r))
       .catch(() => {});
     return () => {
       alive = false;
     };
-  }, [currentFrame?.imageUrl, nowcast]);
+  }, [currentFrame?.imageUrl, nowcast, myCityInfo.name]);
 
   const [jumpDismissedAt, setJumpDismissedAt] = useState(0);
   const radarFrameRef = useRef<RadarFrame | null>(null);
@@ -485,6 +490,10 @@ export default function App() {
     ]);
   }, []);
 
+  useEffect(() => {
+    loadDefesaCivilAlerts();
+  }, [loadDefesaCivilAlerts]);
+
   const seenInmetRef = useRef<Set<string> | null>(null);
   useEffect(() => {
     const check = () =>
@@ -559,8 +568,6 @@ export default function App() {
     syncMyCity(); // garante que o aviso em segundo plano sabe a cidade (padrão Itapiranga)
   }, []);
 
-  // Cidade do usuário: só ela recebe o aviso de tempestade severa com o app fechado
-  const [myCity, setMyCityState] = useState<string>(getMyCity);
 
   // Toggle Audio with user interaction required by modern browsers
   const handleToggleAudio = async () => {
@@ -642,6 +649,16 @@ export default function App() {
           <div className="w-px h-6 bg-white/10 mx-0.5 hidden sm:block" />
 
           <button
+            onClick={() => setView('painel')}
+            className="btn btn-icon sm:w-auto sm:px-3"
+            aria-label="Voltar ao painel"
+            title="Voltar ao painel"
+          >
+            <LayoutGrid className="w-4 h-4" />
+            <span className="hidden sm:inline">Painel</span>
+          </button>
+
+          <button
             onClick={handleToggleAudio}
             data-active={isAudioEnabled}
             className="btn btn-icon sm:w-auto sm:px-3"
@@ -687,7 +704,7 @@ export default function App() {
           opacity={opacity}
           radarMeta={CHAPECO_RADAR_META}
           isSweepActive={isSweepActive}
-          isSoundEnabled={isBeamSoundOn && isSweepActive}
+          isSoundEnabled={isBeamSoundOn && isSweepActive && view === 'radar'}
           soundVolume={beamVolumeFactor}
           sweepSpeedRpm={SWEEP_SPEEDS[sweepSpeedIdx].rpm}
           baseMapType={baseMapType}
@@ -837,9 +854,9 @@ export default function App() {
               leadMin={timelineLead}
               onChangeLead={setNowcastLead}
               pastSteps={pastSteps.map((s) => s.min)}
-              cityName={(NEARBY_CITIES.find((c) => c.isCenter) ?? NEARBY_CITIES[0]).name}
-              arrival={rainArrivalCenter}
-              forecast={cityForecasts[(NEARBY_CITIES.find((c) => c.isCenter) ?? NEARBY_CITIES[0]).name] ?? null}
+              cityName={myCityInfo.name}
+              arrival={rainArrivalCity}
+              forecast={cityForecasts[myCityInfo.name] ?? null}
             />
 
             <label className="flex items-center gap-2 sm:gap-2.5 pr-1 sm:pr-2" title="Opacidade dos ecos">
@@ -914,6 +931,47 @@ export default function App() {
           />
         );
       })()}
+
+      {view === 'painel' && (
+        <HomePanel
+          cityName={myCityInfo.name}
+          threat={municipalityThreats[myCityInfo.name] ?? null}
+          arrival={rainArrivalCity}
+          forecast={cityForecasts[myCityInfo.name] ?? null}
+          alerts={[...dcAlerts.alerts, ...inmetAlerts.alerts].filter((a) =>
+            alertCoversCity(a, myCityInfo.name, myCityInfo.state, myCityInfo.coords, myCityInfo.ibge)
+          )}
+          lightningJumps={lightningJumps.filter((j) => j.at > jumpDismissedAt)}
+          statusText={
+            connectionStatus === 'indisponivel'
+              ? 'Radar fora do ar'
+              : connectionStatus === 'desatualizado'
+              ? `Radar atrasado${ageLabel ? `, última imagem ${ageLabel}` : ''}`
+              : ageLabel
+              ? `Atualizado ${ageLabel}`
+              : 'Buscando o radar…'
+          }
+          statusOk={connectionStatus === 'conectado' || connectionStatus === 'atualizando'}
+          isAudioEnabled={isAudioEnabled}
+          onToggleAudio={handleToggleAudio}
+          onOpenRadar={() => {
+            setMonitorMode('radar');
+            setView('radar');
+          }}
+          onOpenAlerts={() => {
+            setView('radar');
+            openMunicipality(myCityInfo.name);
+          }}
+          onOpenRios={() => {
+            setMonitorMode('rios');
+            setView('radar');
+          }}
+          onOpenChat={() => {
+            setView('radar');
+            setIsChatOpen(true);
+          }}
+        />
+      )}
 
       {/* 4. Community chat drawer */}
       <CommunityChat

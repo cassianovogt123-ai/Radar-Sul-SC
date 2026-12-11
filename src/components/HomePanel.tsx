@@ -1,0 +1,154 @@
+import React, { useEffect, useState } from 'react';
+import { Bell, BellOff, MessageSquare, Maximize2 } from 'lucide-react';
+import { MunicipalityProximityStatus } from '../utils/cellTracker';
+import { RainArrival } from '../utils/nowcast';
+import { CityForecast } from '../services/forecast';
+import { CapAlert } from '../services/capAlerts';
+import { LightningJump } from '../services/lightningJump';
+import { HYDRO_STATIONS, HydroSummary, fetchHydroStation } from '../services/hydro';
+
+// Tela inicial clara: a cidade escolhida em palavras e blocos que abrem o radar, os rios ou os avisos.
+
+const TONE = {
+  verde: { bg: '#e6f2e8', label: '#2f6b3f', text: '#1d3324' },
+  amarelo: { bg: '#fbeed6', label: '#7a4a00', text: '#2b1d05' },
+  laranja: { bg: '#fbe3cf', label: '#8a3d00', text: '#2b1505' },
+  vermelho: { bg: '#f9dcd8', label: '#8f1d12', text: '#2e0905' },
+} as const;
+
+const TREND_LABEL = { subindo: 'Subindo', descendo: 'Descendo', estavel: 'Estável' } as const;
+
+const hhmm = (iso: string) => {
+  const d = new Date(iso);
+  return isNaN(d.getTime())
+    ? ''
+    : new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(d);
+};
+
+function headline(arrival: RainArrival | null, threat: MunicipalityProximityStatus | null) {
+  if (arrival?.kind === 'agora') return 'Chovendo agora';
+  if (arrival?.kind === 'radar') return `Chuva em uns ${arrival.leadMin} min`;
+  if (arrival?.kind === 'nenhuma') return 'Sem chuva na próxima hora';
+  return threat?.threatTitle ?? 'Carregando o radar…';
+}
+
+interface Props {
+  cityName: string;
+  threat: MunicipalityProximityStatus | null;
+  arrival: RainArrival | null;
+  forecast: CityForecast | null;
+  alerts: CapAlert[];
+  lightningJumps: LightningJump[];
+  statusText: string;
+  statusOk: boolean;
+  isAudioEnabled: boolean;
+  onToggleAudio: () => void;
+  onOpenRadar: () => void;
+  onOpenAlerts: () => void;
+  onOpenRios: () => void;
+  onOpenChat: () => void;
+}
+
+export const HomePanel: React.FC<Props> = (p) => {
+  const [river, setRiver] = useState<HydroSummary | null>(null);
+  useEffect(() => {
+    const station = HYDRO_STATIONS[0]; // Rio Uruguai em Itapiranga
+    const load = () => fetchHydroStation(station).then(setRiver, () => {});
+    load();
+    const id = setInterval(load, 15 * 60 * 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const tone = TONE[p.threat?.threatLevel ?? 'verde'];
+  const sub = p.threat && p.threat.threatLevel !== 'verde' ? p.threat.threatDescription : null;
+  const firstAlert = p.alerts[0];
+  const jump = p.lightningJumps[0];
+  const fc = p.forecast;
+
+  const block =
+    'flex flex-col gap-0.5 rounded-[18px] bg-white px-4 py-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.05),0_6px_18px_rgba(0,0,0,0.06)] cursor-pointer';
+
+  return (
+    <div className="fixed inset-0 z-[900] overflow-y-auto bg-[#f7f5f0] text-[#22262b] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      <div className="mx-auto flex max-w-md flex-col gap-3.5 px-4 py-4">
+        <header className="flex items-center justify-between">
+          <div className="flex flex-col gap-0.5">
+            <span className="text-lg font-bold">VogtSonar Sul</span>
+            <span className={`flex items-center gap-1.5 text-[13px] ${p.statusOk ? 'text-[#3f7a4f]' : 'text-[#8f1d12]'}`}>
+              <span className={`h-2 w-2 rounded-full ${p.statusOk ? 'bg-[#4f9a62]' : 'bg-[#c0392b]'}`} />
+              {p.statusText}
+            </span>
+          </div>
+          <button
+            onClick={p.onToggleAudio}
+            aria-pressed={p.isAudioEnabled}
+            aria-label={p.isAudioEnabled ? 'Desligar alerta sonoro' : 'Ligar alerta sonoro'}
+            className="grid h-11 w-11 place-items-center rounded-full border border-[#e4dfd5] bg-white text-[#2e6a8a] shadow-sm cursor-pointer"
+          >
+            {p.isAudioEnabled ? <Bell className="h-5 w-5" /> : <BellOff className="h-5 w-5 text-[#8a8f96]" />}
+          </button>
+        </header>
+
+        <section className="flex flex-col gap-1.5 rounded-[20px] px-[18px] py-4" style={{ background: tone.bg }}>
+          <span className="text-[13px] font-semibold" style={{ color: tone.label }}>{p.cityName}</span>
+          <span className="text-[23px] font-bold leading-tight" style={{ color: tone.text }}>
+            {headline(p.arrival, p.threat)}
+          </span>
+          {sub && <span className="text-[15px] leading-snug" style={{ color: tone.label }}>{sub}</span>}
+        </section>
+
+        <button
+          onClick={p.onOpenRadar}
+          className="flex h-14 items-center justify-center gap-2 rounded-full bg-[#2e6a8a] text-[15px] font-semibold text-white cursor-pointer"
+        >
+          <Maximize2 className="h-4 w-4" />
+          Abrir o radar
+        </button>
+
+        <div className="grid grid-cols-2 gap-3">
+          <button onClick={p.onOpenAlerts} className={block}>
+            <span className="text-[13px] text-[#5f6670]">Avisos oficiais</span>
+            <span className={`text-lg font-semibold ${p.alerts.length ? 'text-[#8a5300]' : 'text-[#3f7a4f]'}`}>
+              {p.alerts.length ? `${p.alerts.length} ${p.alerts.length > 1 ? 'avisos' : 'aviso'}` : 'Nenhum'}
+            </span>
+            <span className="text-[13px] text-[#5f6670] line-clamp-2">
+              {firstAlert ? `${firstAlert.event.toLowerCase()}${firstAlert.expires ? ` até ${hhmm(firstAlert.expires)}` : ''}` : 'para a sua cidade'}
+            </span>
+          </button>
+
+          <button onClick={p.onOpenRadar} className={block}>
+            <span className="text-[13px] text-[#5f6670]">Raios</span>
+            <span className="text-lg font-semibold">
+              {jump ? 'Aumentando' : fc ? (fc.thunder24h ? 'Trovoada hoje' : 'Sem trovoada') : '–'}
+            </span>
+            <span className="text-[13px] text-[#5f6670]">
+              {jump ? `perto de ${jump.city}` : fc ? `rajada até ${Math.round(fc.maxGust24h)} km/h` : 'previsão carregando'}
+            </span>
+          </button>
+
+          <button onClick={p.onOpenRios} className={block}>
+            <span className="text-[13px] text-[#5f6670]">Rio Uruguai</span>
+            <span className="text-lg font-semibold">{river?.trend ? TREND_LABEL[river.trend] : '–'}</span>
+            <span className="text-[13px] text-[#5f6670]">
+              {river?.last?.nivelCm != null ? `${(river.last.nivelCm / 100).toFixed(2).replace('.', ',')} m` : 'sem leitura agora'}
+            </span>
+          </button>
+
+          <button onClick={p.onOpenRadar} className={block}>
+            <span className="text-[13px] text-[#5f6670]">Próximas 24 h</span>
+            <span className="text-lg font-semibold">{fc ? `${Math.round(fc.sum24h)} mm` : '–'}</span>
+            <span className="text-[13px] text-[#5f6670]">{fc?.peakTime ? `mais forte às ${fc.peakTime}` : 'de chuva prevista'}</span>
+          </button>
+        </div>
+
+        <button
+          onClick={p.onOpenChat}
+          className="flex h-12 items-center justify-center gap-2 rounded-[14px] border border-[#e4dfd5] text-[14px] font-medium text-[#22262b] cursor-pointer"
+        >
+          <MessageSquare className="h-[18px] w-[18px]" />
+          Chat da região
+        </button>
+      </div>
+    </div>
+  );
+};
