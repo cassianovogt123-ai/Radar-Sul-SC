@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+<title>VogtSonar Sul</title>
+<style>
+  html, body { margin: 0; background: transparent; font-family: 'Segoe UI', system-ui, sans-serif; color: #22262b; overflow: hidden; user-select: none; }
+  .card { margin: 6px; background: #f7f5f0; border: 1px solid #e4dfd5; border-radius: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.18); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .top { display: flex; align-items: center; justify-content: space-between; -webkit-app-region: drag; cursor: move; }
+  .status { font-size: 11px; color: #3f7a4f; display: flex; align-items: center; gap: 5px; }
+  .status i { width: 7px; height: 7px; border-radius: 50%; background: #4f9a62; }
+  .status.off { color: #8f1d12; } .status.off i { background: #c0392b; }
+  .btns { display: flex; gap: 4px; -webkit-app-region: no-drag; }
+  button { border: 0; background: transparent; color: #5f6670; font: inherit; font-size: 12px; padding: 3px 7px; border-radius: 8px; cursor: pointer; }
+  button:hover { background: #ebe6dc; }
+  .city { border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
+  .city small { font-size: 11px; font-weight: 600; }
+  .city b { font-size: 16px; line-height: 1.2; }
+  .city span { font-size: 12px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .blk { background: #fff; border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; }
+  .blk small { font-size: 10.5px; color: #5f6670; }
+  .blk b { font-size: 13px; }
+  .blk b.warn { color: #8a5300; }
+  .blk span { font-size: 10.5px; color: #5f6670; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top">
+    <div id="status" class="status"><i></i><span>Buscando o radar…</span></div>
+    <div class="btns">
+      <button id="abrir" title="Abrir o VogtSonar Sul">Abrir</button>
+      <button id="fechar" title="Fechar o resumo" aria-label="Fechar o resumo">✕</button>
+    </div>
+  </div>
+  <div id="city" class="city" title="Abrir o VogtSonar Sul"><small></small><b>Carregando o radar…</b><span></span></div>
+  <div id="grid" class="grid"></div>
+</div>
+<script>
+  // Mesmas cores do painel claro (HomePanel.tsx).
+  const TONE = {
+    verde: ['#e6f2e8', '#2f6b3f', '#1d3324'],
+    amarelo: ['#fbeed6', '#7a4a00', '#2b1d05'],
+    laranja: ['#fbe3cf', '#8a3d00', '#2b1505'],
+    vermelho: ['#f9dcd8', '#8f1d12', '#2e0905'],
+  };
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, text, cls) => { const e = document.createElement(tag); e.textContent = text ?? ''; if (cls) e.className = cls; return e; };
+  $('abrir').onclick = $('city').onclick = () => window.vogtDesktop.openApp();
+  $('fechar').onclick = () => window.vogtDesktop.closeMini();
+
+  window.vogtDesktop.onSummary((s) => {
+    $('status').className = 'status' + (s.statusOk ? '' : ' off');
+    $('status').lastElementChild.textContent = s.status;
+    const [bg, label, text] = TONE[s.level] || TONE.verde;
+    const c = $('city');
+    c.style.background = bg;
+    c.children[0].textContent = s.city; c.children[0].style.color = label;
+    c.children[1].textContent = s.headline; c.children[1].style.color = text;
+    c.children[2].textContent = s.sub || ''; c.children[2].style.color = label;
+    c.children[2].style.display = s.sub ? '' : 'none';
+    $('grid').replaceChildren(...s.blocks.map((b) => {
+      const d = el('div', '', 'blk');
+      d.append(el('small', b.label), el('b', b.value, b.warn ? 'warn' : ''), el('span', b.note));
+      d.title = `${b.label}: ${b.value}, ${b.note}`;
+      return d;
+    }));
+    window.vogtDesktop.fitHeight(document.body.scrollHeight);
+  });
+</script>
+</body>
+</html>

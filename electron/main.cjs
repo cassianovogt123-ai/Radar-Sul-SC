@@ -3,6 +3,7 @@
 const { app, BrowserWindow, session, shell } = require('electron');
 const path = require('path');
 const { startAutoUpdate } = require('./updater.cjs');
+const { setupTray } = require('./tray.cjs');
 
 const SIFAP_HOST = 'sifap.defesacivil.sc.gov.br';
 
@@ -21,6 +22,8 @@ function createWindow() {
       webSecurity: false,
       contextIsolation: true,
       nodeIntegration: false,
+      preload: path.join(__dirname, 'preload.cjs'),
+      backgroundThrottling: false, // escondida no ícone do relógio, segue atualizando o radar e o resumo
     },
   });
 
@@ -34,7 +37,14 @@ function createWindow() {
   return win;
 }
 
+// Abrir o atalho de novo só traz de volta o app que já está no ícone do relógio.
+let tray = null;
+const firstCopy = app.requestSingleInstanceLock();
+if (!firstCopy) app.quit();
+app.on('second-instance', () => tray?.openApp());
+
 app.whenReady().then(() => {
+  if (!firstCopy) return;
   session.defaultSession.webRequest.onBeforeSendHeaders(
     { urls: [`https://${SIFAP_HOST}/*`] },
     (details, callback) => {
@@ -44,7 +54,9 @@ app.whenReady().then(() => {
       callback({ requestHeaders: details.requestHeaders });
     }
   );
-  startAutoUpdate(createWindow());
+  const win = createWindow();
+  tray = setupTray(win);
+  startAutoUpdate(win);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
