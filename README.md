@@ -54,5 +54,6 @@ npm run desktop    # app Windows/Electron local
   (escolhida em detalhes do município → "Receber avisos desta cidade"; padrão Itapiranga). Todas as
   notificações (alertas oficiais, tempestade severa, salto de raios, chuva forte) são só dessa cidade (`src/background/tempestades.ts`). O horário exato depende da economia de bateria do aparelho; para avisos
   mais pontuais, deixe o VogtSonar Sul "sem restrição" em Configurações → Apps → Bateria.
-- A chave de assinatura (`android/app/radar-release.keystore`) está no projeto para que atualizações
-  instalem por cima. Para publicar na Play Store, use uma chave própria e privada.
+- A chave de assinatura não fica no projeto. O build lê dois secrets do GitHub (Settings → Secrets and
+  variables → Actions): `KEYSTORE_BASE64` (o arquivo da chave em base64) e `KEYSTORE_PASSWORD`. Sem eles o
+  APK não é gerado. Guarde uma cópia da chave: sem ela, atualizações não instalam por cima.

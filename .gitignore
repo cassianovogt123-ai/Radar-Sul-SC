@@ -13,4 +13,3 @@ android/local.properties
 *.keystore
 *.jks
 
-!android/app/radar-release.keystore
