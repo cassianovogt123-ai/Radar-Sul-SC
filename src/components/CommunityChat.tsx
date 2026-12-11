@@ -232,7 +232,7 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
               <button
                 type="button"
                 onClick={handleSaveProfile}
-                className="px-3 py-1 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-[11px] font-medium flex items-center gap-1"
+                className="px-3 py-1 bg-cyan-600 hover:bg-cyan-500 text-[#fff] rounded text-[11px] font-medium flex items-center gap-1"
               >
                 <Check className="w-3 h-3" />
                 <span>Salvar</span>
@@ -365,7 +365,7 @@ export const CommunityChat: React.FC<CommunityChatProps> = ({
           <button
             type="submit"
             disabled={!inputText.trim() || sendCooldown}
-            className="absolute right-1.5 p-1.5 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-30 text-white rounded-lg transition-colors flex items-center justify-center"
+            className="absolute right-1.5 p-1.5 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-30 text-[#fff] rounded-lg transition-colors flex items-center justify-center"
             title="Enviar mensagem"
           >
             <Send className="w-3.5 h-3.5" />

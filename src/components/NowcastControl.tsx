@@ -110,7 +110,7 @@ export const NowcastControl: React.FC<NowcastControlProps> = ({
         <div
           role="dialog"
           aria-label="Linha do tempo"
-          className="absolute bottom-full right-0 mb-2 w-80 max-w-full glass bg-[#0a1324]/95 rounded-2xl p-3 flex flex-col gap-3 shadow-xl"
+          className="absolute bottom-full right-0 mb-2 w-80 max-w-full glass bg-[#fffdf9]/95 rounded-2xl p-3 flex flex-col gap-3 shadow-xl"
         >
           <div className="leading-tight">
             <span className="block text-[13px] font-medium text-slate-100">Linha do tempo</span>

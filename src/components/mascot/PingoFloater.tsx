@@ -216,7 +216,7 @@ export const PingoFloater: React.FC = () => {
         {collapsed ? (
           <button
             onClick={expand}
-            className="pointer-events-auto grid place-items-center w-11 h-11 rounded-full border border-amber-300/40 bg-[#0a1324]/90 shadow-lg cursor-pointer hover:border-amber-300/70"
+            className="pointer-events-auto grid place-items-center w-11 h-11 rounded-full border border-amber-300/40 bg-[#fffdf9]/90 shadow-lg cursor-pointer hover:border-amber-300/70"
             aria-label="Mostrar o Pingo, gatinho da prevenção"
             title="Mostrar o Pingo"
           >
@@ -245,7 +245,7 @@ export const PingoFloater: React.FC = () => {
                 key={bubble}
                 role="status"
                 aria-live="polite"
-                className="pingo-bubble-in pointer-events-auto relative mb-[46px] sm:mb-[58px] max-w-[min(230px,calc(100vw-120px))] rounded-2xl rounded-bl-md bg-[#fff6e8] text-slate-800 pl-3 pr-7 py-2 text-[12px] leading-snug font-medium shadow-xl cursor-pointer"
+                className="pingo-bubble-in pointer-events-auto relative mb-[46px] sm:mb-[58px] max-w-[min(230px,calc(100vw-120px))] rounded-2xl rounded-bl-md bg-[#fff6e8] text-[#2b1d05] pl-3 pr-7 py-2 text-[12px] leading-snug font-medium shadow-xl cursor-pointer"
                 onClick={openHub}
               >
                 <span className="absolute -left-1.5 bottom-2 w-3 h-3 rotate-45 bg-[#fff6e8]" aria-hidden="true" />

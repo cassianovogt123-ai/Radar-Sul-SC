@@ -214,7 +214,7 @@ export const SentinelView: React.FC = () => {
   }, [sat, dia]);
 
   return (
-    <div className="absolute inset-0 z-[600] bg-[#050b18]">
+    <div className="absolute inset-0 z-[600] bg-[#f7f5f0]">
       <div ref={boxRef} className="absolute inset-0 z-0" />
       {/* mira: as datas da lista são as que têm imagem neste ponto */}
       <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-[650] -translate-x-1/2 -translate-y-1/2 text-cyan-300/80 text-xl leading-none">
@@ -244,7 +244,7 @@ export const SentinelView: React.FC = () => {
           ))}
         </div>
         <button
-          onClick={() => Browser.open({ url: COPERNICUS, toolbarColor: '#050b18' })}
+          onClick={() => Browser.open({ url: COPERNICUS, toolbarColor: '#f7f5f0' })}
           className="glass rounded-xl h-9 px-2.5 flex items-center gap-1 text-[11px] text-cyan-300 hover:text-white"
           title="Abre o Copernicus Browser completo"
         >
@@ -274,7 +274,7 @@ export const SentinelView: React.FC = () => {
                 onClick={() => setDia(d.dia)}
                 className={`shrink-0 rounded-lg px-2 py-1 text-[11px] leading-tight tabular-nums ${
                   d.dia === dia
-                    ? 'bg-cyan-400/20 text-cyan-100 shadow-[inset_0_0_0_1px_rgba(34,211,238,0.4)]'
+                    ? 'bg-cyan-400/20 text-cyan-100 shadow-[inset_0_0_0_1px_rgba(46,106,138,0.4)]'
                     : 'bg-white/5 text-slate-300'
                 }`}
               >

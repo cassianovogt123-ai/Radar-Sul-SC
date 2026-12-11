@@ -6,10 +6,61 @@
 }
 
 :root {
-  --bg: #050b18;
-  --panel: rgba(8, 15, 32, 0.72);
-  --panel-border: rgba(148, 163, 184, 0.16);
-  --accent: #22d3ee;
+  --bg: #f7f5f0;
+  --panel: rgba(255, 253, 249, 0.92);
+  --panel-border: #e4dfd5;
+  --accent: #2e6a8a;
+}
+
+/* Tema claro da tela do radar, igual ao painel: as telas foram escritas para o escuro,
+   então aqui as cores claras viram escuras e as escuras viram claras (os tons do meio ficam).
+   "white" vira a cor do texto: onde precisa de branco de verdade usa-se #fff. */
+.tema-claro {
+  --color-white: #22262b;
+  --color-slate-50: #1b1e22; --color-slate-100: #22262b; --color-slate-200: #2c3137; --color-slate-300: #444a52;
+  --color-slate-400: #5f6670; --color-slate-500: #767c85; --color-slate-600: #9a958c; --color-slate-700: #d6d0c5;
+  --color-slate-800: #e4dfd5; --color-slate-900: #efebe4; --color-slate-950: #f7f5f0;
+  --color-cyan-50: #1d4457; --color-cyan-100: #1d4457; --color-cyan-200: #245570; --color-cyan-300: #2e6a8a;
+  --color-cyan-400: #2e6a8a; --color-cyan-500: #2e6a8a; --color-cyan-600: #2e6a8a; --color-cyan-700: #9cc0d3;
+  --color-cyan-800: #bcd3df; --color-cyan-900: #d8e7ef; --color-cyan-950: #e8f1f5;
+  --color-sky-100: #1d4457; --color-sky-200: #245570; --color-sky-300: #2e6a8a; --color-sky-400: #3d7ea0;
+  --color-sky-500: #3d7ea0; --color-sky-600: #2e6a8a;
+    --color-amber-50: oklch(27.9% 0.077 45.635); --color-amber-950: oklch(98.7% 0.022 95.277);
+    --color-amber-100: oklch(41.4% 0.112 45.904); --color-amber-900: oklch(96.2% 0.059 95.617);
+    --color-amber-200: oklch(47.3% 0.137 46.201); --color-amber-800: oklch(92.4% 0.12 95.746);
+    --color-amber-300: oklch(55.5% 0.163 48.998); --color-amber-700: oklch(87.9% 0.169 91.605);
+    --color-emerald-50: oklch(26.2% 0.051 172.552); --color-emerald-950: oklch(97.9% 0.021 166.113);
+    --color-emerald-100: oklch(37.8% 0.077 168.94); --color-emerald-900: oklch(95% 0.052 163.051);
+    --color-emerald-200: oklch(43.2% 0.095 166.913); --color-emerald-800: oklch(90.5% 0.093 164.15);
+    --color-emerald-300: oklch(50.8% 0.118 165.612); --color-emerald-700: oklch(84.5% 0.143 164.978);
+    --color-rose-50: oklch(27.1% 0.105 12.094); --color-rose-950: oklch(96.9% 0.015 12.422);
+    --color-rose-100: oklch(41% 0.159 10.272); --color-rose-900: oklch(94.1% 0.03 12.58);
+    --color-rose-200: oklch(45.5% 0.188 13.697); --color-rose-800: oklch(89.2% 0.058 10.001);
+    --color-rose-300: oklch(51.4% 0.222 16.935); --color-rose-700: oklch(81% 0.117 11.638);
+    --color-orange-50: oklch(26.6% 0.079 36.259); --color-orange-950: oklch(98% 0.016 73.684);
+    --color-orange-100: oklch(40.8% 0.123 38.172); --color-orange-900: oklch(95.4% 0.038 75.164);
+    --color-orange-200: oklch(47% 0.157 37.304); --color-orange-800: oklch(90.1% 0.076 70.697);
+    --color-orange-300: oklch(55.3% 0.195 38.402); --color-orange-700: oklch(83.7% 0.128 66.29);
+    --color-fuchsia-50: oklch(29.3% 0.136 325.661); --color-fuchsia-950: oklch(97.7% 0.017 320.058);
+    --color-fuchsia-100: oklch(40.1% 0.17 325.612); --color-fuchsia-900: oklch(95.2% 0.037 318.852);
+    --color-fuchsia-200: oklch(45.2% 0.211 324.591); --color-fuchsia-800: oklch(90.3% 0.076 319.62);
+    --color-fuchsia-300: oklch(51.8% 0.253 323.949); --color-fuchsia-700: oklch(83.3% 0.145 321.434);
+    --color-yellow-50: oklch(28.6% 0.066 53.813); --color-yellow-950: oklch(98.7% 0.026 102.212);
+    --color-yellow-100: oklch(42.1% 0.095 57.708); --color-yellow-900: oklch(97.3% 0.071 103.193);
+    --color-yellow-200: oklch(47.6% 0.114 61.907); --color-yellow-800: oklch(94.5% 0.129 101.54);
+    --color-yellow-300: oklch(55.4% 0.135 66.442); --color-yellow-700: oklch(90.5% 0.182 98.111);
+    --color-violet-50: oklch(28.3% 0.141 291.089); --color-violet-950: oklch(96.9% 0.016 293.756);
+    --color-violet-100: oklch(38% 0.189 293.745); --color-violet-900: oklch(94.3% 0.029 294.588);
+    --color-violet-200: oklch(43.2% 0.232 292.759); --color-violet-800: oklch(89.4% 0.057 293.283);
+    --color-violet-300: oklch(49.1% 0.27 292.581); --color-violet-700: oklch(81.1% 0.111 293.571);
+    --color-red-50: oklch(25.8% 0.092 26.042); --color-red-950: oklch(97.1% 0.013 17.38);
+    --color-red-100: oklch(39.6% 0.141 25.723); --color-red-900: oklch(93.6% 0.032 17.717);
+    --color-red-200: oklch(44.4% 0.177 26.899); --color-red-800: oklch(88.5% 0.062 18.334);
+    --color-red-300: oklch(50.5% 0.213 27.518); --color-red-700: oklch(80.8% 0.114 19.571);
+    --color-indigo-50: oklch(25.7% 0.09 281.288); --color-indigo-950: oklch(96.2% 0.018 272.314);
+    --color-indigo-100: oklch(35.9% 0.144 278.697); --color-indigo-900: oklch(93% 0.034 272.788);
+    --color-indigo-200: oklch(39.8% 0.195 277.366); --color-indigo-800: oklch(87% 0.065 274.039);
+    --color-indigo-300: oklch(45.7% 0.24 277.023); --color-indigo-700: oklch(78.5% 0.115 274.713);
 }
 
 html,
@@ -34,8 +85,8 @@ body {
     -webkit-backdrop-filter: blur(14px) saturate(140%);
     border: 1px solid var(--panel-border);
     box-shadow:
-      0 12px 32px -12px rgba(0, 0, 0, 0.6),
-      inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      0 1px 2px rgba(0, 0, 0, 0.05),
+      0 6px 18px rgba(0, 0, 0, 0.06);
   }
 
   .btn {
@@ -86,7 +137,7 @@ select:focus-visible {
   border-radius: 50%;
   background: #fff;
   border: 2px solid var(--accent);
-  box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.15);
+  box-shadow: 0 0 0 4px rgba(46,106,138, 0.15);
 }
 .range-cyan::-moz-range-thumb {
   width: 12px;
@@ -99,22 +150,21 @@ select:focus-visible {
 /* ---------- Scrollbars ---------- */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.3) transparent;
+  scrollbar-color: rgba(95, 102, 112, 0.35) transparent;
 }
 
-/* ---------- Leaflet (dark, consistent with the UI) ---------- */
+/* ---------- Leaflet (claro, igual ao resto) ---------- */
 .leaflet-container {
   background-color: var(--bg) !important;
   font-family: inherit;
 }
 
 .leaflet-popup-content-wrapper {
-  background: rgba(8, 15, 32, 0.92) !important;
-  backdrop-filter: blur(12px);
-  color: #e2e8f0 !important;
+  background: #fffdf9 !important;
+  color: #22262b !important;
   border: 1px solid var(--panel-border) !important;
   border-radius: 14px !important;
-  box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.7) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12) !important;
 }
 .leaflet-popup-content {
   margin: 14px 16px !important;
@@ -122,38 +172,38 @@ select:focus-visible {
   line-height: 1.55;
 }
 .leaflet-popup-tip {
-  background: rgba(8, 15, 32, 0.92) !important;
+  background: #fffdf9 !important;
 }
 .leaflet-container a.leaflet-popup-close-button {
-  color: #94a3b8 !important;
+  color: #5f6670 !important;
 }
 
 .leaflet-tooltip {
-  background: rgba(8, 15, 32, 0.94) !important;
-  color: #e2e8f0 !important;
+  background: #fffdf9 !important;
+  color: #22262b !important;
   border: 1px solid var(--panel-border) !important;
   border-radius: 10px !important;
-  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.7) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12) !important;
   padding: 8px 10px !important;
 }
 .leaflet-tooltip-top::before {
-  border-top-color: rgba(8, 15, 32, 0.94) !important;
+  border-top-color: #fffdf9 !important;
 }
 
 .pop-title {
   font-weight: 600;
   font-size: 13px;
-  color: #67e8f9;
+  color: #2e6a8a;
   margin-bottom: 6px;
 }
 .pop-row {
   display: flex;
   gap: 8px;
   justify-content: space-between;
-  color: #cbd5e1;
+  color: #2c3137;
 }
 .pop-row b {
-  color: #64748b;
+  color: #767c85;
   font-weight: 500;
   white-space: nowrap;
 }
@@ -195,9 +245,9 @@ select:focus-visible {
 
 /* Etiqueta do salto de raios no mapa */
 .leaflet-tooltip.jump-label {
-  background: #451a03 !important; /* o estilo geral das etiquetas usa !important */
-  border: 1px solid #fbbf24 !important;
-  color: #fde68a !important;
+  background: #fbeed6 !important; /* o estilo geral das etiquetas usa !important */
+  border: 1px solid #d99a2b !important;
+  color: #7a4a00 !important;
   font-weight: 700;
   font-size: 11px;
   padding: 1px 6px;
