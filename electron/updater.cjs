@@ -42,6 +42,9 @@ function request(url, file, redirects = 5) {
   });
 }
 
+// Com o app escondido no ícone do relógio, a pergunta aparece sozinha em vez de presa à janela escondida.
+const ask = (win, opts) => (win.isVisible() ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts));
+
 let busy = false;
 let asked = null; // versão que o usuário já mandou deixar para depois
 let pendingInstaller = null;
@@ -62,7 +65,7 @@ async function check(win) {
 
     if (process.env.PORTABLE_EXECUTABLE_FILE) {
       asked = latest;
-      const { response } = await dialog.showMessageBox(win, {
+      const { response } = await ask(win, {
         type: 'info',
         title: 'VogtSonar Sul',
         message: `Nova versão ${label} disponível`,
@@ -80,7 +83,7 @@ async function check(win) {
     if (!fs.existsSync(file)) await request(asset.browser_download_url, file);
     pendingInstaller = file;
     asked = latest;
-    const { response } = await dialog.showMessageBox(win, {
+    const { response } = await ask(win, {
       type: 'info',
       title: 'VogtSonar Sul',
       message: `Versão ${label} pronta para instalar`,

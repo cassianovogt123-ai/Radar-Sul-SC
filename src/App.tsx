@@ -932,46 +932,45 @@ export default function App() {
         );
       })()}
 
-      {view === 'painel' && (
-        <HomePanel
-          cityName={myCityInfo.name}
-          threat={municipalityThreats[myCityInfo.name] ?? null}
-          arrival={rainArrivalCity}
-          forecast={cityForecasts[myCityInfo.name] ?? null}
-          alerts={[...dcAlerts.alerts, ...inmetAlerts.alerts].filter((a) =>
-            alertCoversCity(a, myCityInfo.name, myCityInfo.state, myCityInfo.coords, myCityInfo.ibge)
-          )}
-          lightningJumps={lightningJumps.filter((j) => j.at > jumpDismissedAt)}
-          statusText={
-            connectionStatus === 'indisponivel'
-              ? 'Radar fora do ar'
-              : connectionStatus === 'desatualizado'
-              ? `Radar atrasado${ageLabel ? `, última imagem ${ageLabel}` : ''}`
-              : ageLabel
-              ? `Atualizado ${ageLabel}`
-              : 'Buscando o radar…'
-          }
-          statusOk={connectionStatus === 'conectado' || connectionStatus === 'atualizando'}
-          isAudioEnabled={isAudioEnabled}
-          onToggleAudio={handleToggleAudio}
-          onOpenRadar={() => {
-            setMonitorMode('radar');
-            setView('radar');
-          }}
-          onOpenAlerts={() => {
-            setView('radar');
-            openMunicipality(myCityInfo.name);
-          }}
-          onOpenRios={() => {
-            setMonitorMode('rios');
-            setView('radar');
-          }}
-          onOpenChat={() => {
-            setView('radar');
-            setIsChatOpen(true);
-          }}
-        />
-      )}
+      <HomePanel
+        hidden={view !== 'painel'}
+        cityName={myCityInfo.name}
+        threat={municipalityThreats[myCityInfo.name] ?? null}
+        arrival={rainArrivalCity}
+        forecast={cityForecasts[myCityInfo.name] ?? null}
+        alerts={[...dcAlerts.alerts, ...inmetAlerts.alerts].filter((a) =>
+          alertCoversCity(a, myCityInfo.name, myCityInfo.state, myCityInfo.coords, myCityInfo.ibge)
+        )}
+        lightningJumps={lightningJumps.filter((j) => j.at > jumpDismissedAt)}
+        statusText={
+          connectionStatus === 'indisponivel'
+            ? 'Radar fora do ar'
+            : connectionStatus === 'desatualizado'
+            ? `Radar atrasado${ageLabel ? `, última imagem ${ageLabel}` : ''}`
+            : ageLabel
+            ? `Atualizado ${ageLabel}`
+            : 'Buscando o radar…'
+        }
+        statusOk={connectionStatus === 'conectado' || connectionStatus === 'atualizando'}
+        isAudioEnabled={isAudioEnabled}
+        onToggleAudio={handleToggleAudio}
+        onOpenRadar={() => {
+          setMonitorMode('radar');
+          setView('radar');
+        }}
+        onOpenAlerts={() => {
+          setView('radar');
+          openMunicipality(myCityInfo.name);
+        }}
+        onOpenRios={() => {
+          setMonitorMode('rios');
+          setView('radar');
+        }}
+        onOpenChat={() => {
+          setView('radar');
+          setIsChatOpen(true);
+        }}
+      />
 
       {/* 4. Community chat drawer */}
       <CommunityChat

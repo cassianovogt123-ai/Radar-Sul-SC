@@ -47,6 +47,14 @@ interface Props {
   onOpenAlerts: () => void;
   onOpenRios: () => void;
   onOpenChat: () => void;
+  hidden?: boolean; // fica montado escondido para o resumo do Windows seguir atualizando
+}
+
+// Só existe no app de Windows (electron/preload.cjs).
+declare global {
+  interface Window {
+    vogtDesktop?: { setSummary: (s: unknown) => void };
+  }
 }
 
 export const HomePanel: React.FC<Props> = (p) => {
@@ -64,12 +72,46 @@ export const HomePanel: React.FC<Props> = (p) => {
   const firstAlert = p.alerts[0];
   const jump = p.lightningJumps[0];
   const fc = p.forecast;
+  const title = headline(p.arrival, p.threat);
+
+  const avisos = p.alerts.length ? `${p.alerts.length} ${p.alerts.length > 1 ? 'avisos' : 'aviso'}` : 'Nenhum';
+  const avisosNota = firstAlert
+    ? `${firstAlert.event.toLowerCase()}${firstAlert.expires ? ` até ${hhmm(firstAlert.expires)}` : ''}`
+    : 'para a sua cidade';
+  const raios = jump ? 'Aumentando' : fc ? (fc.thunder24h ? 'Trovoada hoje' : 'Sem trovoada') : '–';
+  const raiosNota = jump ? `perto de ${jump.city}` : fc ? `rajada até ${Math.round(fc.maxGust24h)} km/h` : 'previsão carregando';
+  const rio = river?.trend ? TREND_LABEL[river.trend] : '–';
+  const rioNota = river?.last?.nivelCm != null ? `${(river.last.nivelCm / 100).toFixed(2).replace('.', ',')} m` : 'sem leitura agora';
+  const chuva24 = fc ? `${Math.round(fc.sum24h)} mm` : '–';
+  const chuva24Nota = fc?.peakTime ? `mais forte às ${fc.peakTime}` : 'de chuva prevista';
+
+  // Cor do ícone do Windows: o nível do radar, e amarelo no mínimo se vem chuva ou há aviso oficial.
+  const baseLevel = p.threat?.threatLevel ?? 'verde';
+  const level =
+    baseLevel === 'verde' && (p.arrival?.kind === 'agora' || p.arrival?.kind === 'radar' || p.alerts.length) ? 'amarelo' : baseLevel;
+  const summary = JSON.stringify({
+    city: p.cityName,
+    headline: title,
+    sub,
+    level: p.threat || p.arrival ? level : null, // null = ainda carregando
+    status: p.statusText,
+    statusOk: p.statusOk,
+    blocks: [
+      { label: 'Avisos oficiais', value: avisos, note: avisosNota, warn: p.alerts.length > 0 },
+      { label: 'Raios', value: raios, note: raiosNota },
+      { label: 'Rio Uruguai', value: rio, note: rioNota },
+      { label: 'Próximas 24 h', value: chuva24, note: chuva24Nota },
+    ],
+  });
+  useEffect(() => {
+    window.vogtDesktop?.setSummary(JSON.parse(summary));
+  }, [summary]);
 
   const block =
     'flex flex-col gap-0.5 rounded-[18px] bg-white px-4 py-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.05),0_6px_18px_rgba(0,0,0,0.06)] cursor-pointer';
 
   return (
-    <div className="fixed inset-0 z-[900] overflow-y-auto bg-[#f7f5f0] text-[#22262b] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <div className={`fixed inset-0 z-[900] ${p.hidden ? 'hidden' : ''} overflow-y-auto bg-[#f7f5f0] text-[#22262b] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]`}>
       <div className="mx-auto flex max-w-md flex-col gap-3.5 px-4 py-4">
         <header className="flex items-center justify-between">
           <div className="flex flex-col gap-0.5">
@@ -92,7 +134,7 @@ export const HomePanel: React.FC<Props> = (p) => {
         <section className="flex flex-col gap-1.5 rounded-[20px] px-[18px] py-4" style={{ background: tone.bg }}>
           <span className="text-[13px] font-semibold" style={{ color: tone.label }}>{p.cityName}</span>
           <span className="text-[23px] font-bold leading-tight" style={{ color: tone.text }}>
-            {headline(p.arrival, p.threat)}
+            {title}
           </span>
           {sub && <span className="text-[15px] leading-snug" style={{ color: tone.label }}>{sub}</span>}
         </section>
@@ -108,36 +150,26 @@ export const HomePanel: React.FC<Props> = (p) => {
         <div className="grid grid-cols-2 gap-3">
           <button onClick={p.onOpenAlerts} className={block}>
             <span className="text-[13px] text-[#5f6670]">Avisos oficiais</span>
-            <span className={`text-lg font-semibold ${p.alerts.length ? 'text-[#8a5300]' : 'text-[#3f7a4f]'}`}>
-              {p.alerts.length ? `${p.alerts.length} ${p.alerts.length > 1 ? 'avisos' : 'aviso'}` : 'Nenhum'}
-            </span>
-            <span className="text-[13px] text-[#5f6670] line-clamp-2">
-              {firstAlert ? `${firstAlert.event.toLowerCase()}${firstAlert.expires ? ` até ${hhmm(firstAlert.expires)}` : ''}` : 'para a sua cidade'}
-            </span>
+            <span className={`text-lg font-semibold ${p.alerts.length ? 'text-[#8a5300]' : 'text-[#3f7a4f]'}`}>{avisos}</span>
+            <span className="text-[13px] text-[#5f6670] line-clamp-2">{avisosNota}</span>
           </button>
 
           <button onClick={p.onOpenRadar} className={block}>
             <span className="text-[13px] text-[#5f6670]">Raios</span>
-            <span className="text-lg font-semibold">
-              {jump ? 'Aumentando' : fc ? (fc.thunder24h ? 'Trovoada hoje' : 'Sem trovoada') : '–'}
-            </span>
-            <span className="text-[13px] text-[#5f6670]">
-              {jump ? `perto de ${jump.city}` : fc ? `rajada até ${Math.round(fc.maxGust24h)} km/h` : 'previsão carregando'}
-            </span>
+            <span className="text-lg font-semibold">{raios}</span>
+            <span className="text-[13px] text-[#5f6670]">{raiosNota}</span>
           </button>
 
           <button onClick={p.onOpenRios} className={block}>
             <span className="text-[13px] text-[#5f6670]">Rio Uruguai</span>
-            <span className="text-lg font-semibold">{river?.trend ? TREND_LABEL[river.trend] : '–'}</span>
-            <span className="text-[13px] text-[#5f6670]">
-              {river?.last?.nivelCm != null ? `${(river.last.nivelCm / 100).toFixed(2).replace('.', ',')} m` : 'sem leitura agora'}
-            </span>
+            <span className="text-lg font-semibold">{rio}</span>
+            <span className="text-[13px] text-[#5f6670]">{rioNota}</span>
           </button>
 
           <button onClick={p.onOpenRadar} className={block}>
             <span className="text-[13px] text-[#5f6670]">Próximas 24 h</span>
-            <span className="text-lg font-semibold">{fc ? `${Math.round(fc.sum24h)} mm` : '–'}</span>
-            <span className="text-[13px] text-[#5f6670]">{fc?.peakTime ? `mais forte às ${fc.peakTime}` : 'de chuva prevista'}</span>
+            <span className="text-lg font-semibold">{chuva24}</span>
+            <span className="text-[13px] text-[#5f6670]">{chuva24Nota}</span>
           </button>
         </div>
 
