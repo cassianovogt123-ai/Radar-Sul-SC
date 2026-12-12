@@ -589,7 +589,15 @@ export default function App() {
             </h1>
             <p className="font-mono text-[11px] text-slate-400 truncate">
               <span className="hidden sm:inline">Radar Chapecó · Defesa Civil SC · Morro da Cruz 822 m</span>
-              <span className="sm:hidden">{ageLabel ? `Última varredura ${ageLabel}` : 'Defesa Civil SC'}</span>
+              <span className="sm:hidden">
+                {connectionStatus === 'indisponivel'
+                  ? 'Radar fora do ar agora'
+                  : connectionStatus === 'desatualizado'
+                  ? 'Radar atrasado'
+                  : ageLabel
+                  ? `Última varredura ${ageLabel}`
+                  : 'Defesa Civil SC'}
+              </span>
             </p>
           </div>
         </div>
@@ -906,6 +914,8 @@ export default function App() {
       <HomePanel
         hidden={view !== 'painel'}
         cityName={myCityInfo.name}
+        cityCoords={myCityInfo.coords}
+        radarImageUrl={connectionStatus === 'conectado' || connectionStatus === 'atualizando' ? currentFrame?.imageUrl ?? null : null}
         threat={municipalityThreats[myCityInfo.name] ?? null}
         arrival={rainArrivalCity}
         forecast={cityForecasts[myCityInfo.name] ?? null}
