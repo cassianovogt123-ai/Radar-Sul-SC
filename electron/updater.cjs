@@ -10,7 +10,7 @@ const { spawn } = require('child_process');
 
 const REPO = 'cassianovogt123-ai/Radar-Sul-SC';
 const ASSET = 'VogtSonar-Sul-Instalador.exe';
-const CHECK_MS = 30 * 60 * 1000;
+const CHECK_MS = 10 * 60 * 1000;
 const build = (v) => Number(String(v).split('.').pop()); // "v1.0.42" -> 42
 
 function request(url, file, redirects = 5) {
@@ -106,6 +106,15 @@ async function check(win) {
 function startAutoUpdate(win) {
   setTimeout(() => check(win), 15000);
   setInterval(() => check(win), CHECK_MS);
+  // Ao abrir a janela (ou voltar a ela) procura na hora, no máximo uma vez por minuto (limite do GitHub: 60/hora).
+  let last = 0;
+  const soon = () => {
+    if (Date.now() - last < 60000) return;
+    last = Date.now();
+    check(win);
+  };
+  win.on('show', soon);
+  win.on('focus', soon);
   app.on('will-quit', () => {
     if (pendingInstaller) runInstaller(pendingInstaller);
   });

@@ -28,7 +28,13 @@ export const UpdateGate: React.FC = () => {
     };
     check();
     const id = setInterval(check, 5 * 60000); // GitHub permite 60 consultas/hora sem login; 12 por hora cabe com folga
-    return () => clearInterval(id);
+    // Em segundo plano o Android pausa o intervalo; ao voltar para o app, procura na hora.
+    const onShow = () => document.visibilityState === 'visible' && check();
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onShow);
+    };
   }, []);
 
   if (!latest) return null;
