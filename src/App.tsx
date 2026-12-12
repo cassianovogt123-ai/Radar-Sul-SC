@@ -28,11 +28,7 @@ import { NEARBY_CITIES } from './components/RadarMap';
 import { CHAPECO_RADAR_META } from './cities';
 import { getMyCity, setMyCity as saveMyCity, syncMyCity } from './services/myCity';
 import { MonitorMode, MonitorModeSelector, SatelliteView } from './components/SatelliteView';
-import {
-  analyzeRadarEchoesReal,
-  EchoAnalysisResult,
-  DBZ_PRECIPITATION_THRESHOLD,
-} from './utils/echoAnalyzer';
+import { DBZ_PRECIPITATION_THRESHOLD } from './utils/echoAnalyzer';
 import {
   RainCell,
   MunicipalityProximityStatus,
@@ -200,53 +196,6 @@ export default function App() {
   const isAudioEnabledRef = useRef<boolean>(false);
   isAudioEnabledRef.current = isAudioEnabled;
 
-  const previousAnalysisRef = useRef<EchoAnalysisResult | null>(null);
-  const processedFramesRef = useRef<Set<string>>(new Set());
-  const isInitialLoadRef = useRef<boolean>(true);
-
-  // Automatic evaluation of real radar echo pixels
-  const evaluateEchoesForAlert = useCallback(async (frame: RadarFrame) => {
-    if (!frame.imageUrl || !frame.filename) return;
-
-    // Avoid duplicate evaluation of the exact same observation file
-    if (processedFramesRef.current.has(frame.filename)) {
-      return;
-    }
-    processedFramesRef.current.add(frame.filename);
-
-    // If data is outdated (> 45 min), do NOT alert
-    if (frame.ageMinutes > 45) {
-      return;
-    }
-
-    const analysis = await analyzeRadarEchoesReal(
-      frame.imageUrl,
-      frame.filename,
-      frame.timestamp,
-      CHAPECO_RADAR_META,
-      previousAnalysisRef.current,
-      DBZ_PRECIPITATION_THRESHOLD
-    );
-
-    if (!analysis.dataValid) {
-      return;
-    }
-
-    // Do NOT alert on initial page load if rain already exists
-    if (isInitialLoadRef.current) {
-      isInitialLoadRef.current = false;
-      previousAnalysisRef.current = analysis;
-      return;
-    }
-
-    // If a new precipitation activity was detected and audio is enabled, fire ONE short chime
-    if (analysis.isNewPrecipitationActivity && isAudioEnabledRef.current) {
-      playRadarAlertChime(0.85); // chuva nova em qualquer ponto do radar: só o som, sem notificação (não é da cidade do usuário)
-    }
-
-    previousAnalysisRef.current = analysis;
-  }, []);
-
   // Células de chuva do radar -> nível de ameaça por município
   const updateMunicipalityThreats = useCallback(async (frame: RadarFrame) => {
     if (!frame.imageUrl) return;
@@ -383,6 +332,20 @@ export default function App() {
       alive = false;
     };
   }, [currentFrame?.imageUrl, nowcast, myCityInfo.name]);
+
+  // Som de chuva: só quando a cidade do usuário passa de "sem chuva na próxima hora" para chuva chegando
+  // (a até ~4 km dela, agora ou pela previsão da próxima hora). No máx. 1 vez a cada 30 min.
+  const lastArrivalRef = useRef<{ city: string; kind: RainArrival['kind'] } | null>(null);
+  const lastRainChimeRef = useRef(0);
+  useEffect(() => {
+    if (!rainArrivalCity) return;
+    const before = lastArrivalRef.current;
+    lastArrivalRef.current = { city: myCityInfo.name, kind: rainArrivalCity.kind };
+    if (before?.city !== myCityInfo.name || before.kind !== 'nenhuma' || rainArrivalCity.kind === 'nenhuma') return;
+    if (!isAudioEnabledRef.current || Date.now() - lastRainChimeRef.current < 30 * 60000) return;
+    lastRainChimeRef.current = Date.now();
+    playRadarAlertChime(0.85);
+  }, [rainArrivalCity]);
 
   const [jumpDismissedAt, setJumpDismissedAt] = useState(0);
   const radarFrameRef = useRef<RadarFrame | null>(null);
@@ -549,8 +512,6 @@ export default function App() {
           setConnectionStatus('desatualizado');
         } else {
           setConnectionStatus('conectado');
-          // Evaluate real dBZ pixels for precipitation onset
-          evaluateEchoesForAlert(data.latestFrame);
         }
       } else {
         setConnectionStatus('desatualizado');
@@ -561,7 +522,7 @@ export default function App() {
     } finally {
       if (isManual) setIsRefreshing(false);
     }
-  }, [evaluateEchoesForAlert]);
+  }, []);
 
   // Initial load and auto-refresh every 60 seconds
   useEffect(() => {
