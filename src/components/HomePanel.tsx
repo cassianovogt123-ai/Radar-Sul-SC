@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
 import { Bell, BellOff, MessageSquare, Maximize2 } from 'lucide-react';
 import { MunicipalityProximityStatus } from '../utils/cellTracker';
 import { RainArrival } from '../utils/nowcast';
@@ -6,6 +7,7 @@ import { CityForecast } from '../services/forecast';
 import { CapAlert } from '../services/capAlerts';
 import { LightningJump } from '../services/lightningJump';
 import { HYDRO_STATIONS, HydroSummary, fetchHydroStation } from '../services/hydro';
+import { CHAPECO_RADAR_META } from '../cities';
 
 // Tela inicial clara: a cidade escolhida em palavras e blocos que abrem o radar, os rios ou os avisos.
 
@@ -32,8 +34,44 @@ function headline(arrival: RainArrival | null, threat: MunicipalityProximityStat
   return threat?.threatTitle ?? 'Carregando o radar…';
 }
 
+// Mapinha parado em volta da cidade, com a última imagem do radar; o toque é do botão que o envolve.
+function MiniMap({ coords, imageUrl }: { coords: [number, number]; imageUrl: string | null }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [map, setMap] = useState<L.Map | null>(null);
+  useEffect(() => {
+    const m = L.map(ref.current!, {
+      center: coords,
+      zoom: 8,
+      zoomControl: false,
+      attributionControl: false,
+      dragging: false,
+      touchZoom: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      boxZoom: false,
+      keyboard: false,
+    });
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(m);
+    L.circleMarker(coords, { radius: 6, color: '#fff', weight: 2, fillColor: '#2e6a8a', fillOpacity: 1 }).addTo(m);
+    setMap(m);
+    return () => void m.remove();
+  }, [coords]);
+  useEffect(() => {
+    if (!map || !imageUrl) return;
+    const o = L.imageOverlay(imageUrl, CHAPECO_RADAR_META.leafletBounds, {
+      opacity: 0.8,
+      interactive: false,
+      className: 'radar-pixelated',
+    }).addTo(map);
+    return () => void o.remove();
+  }, [map, imageUrl]);
+  return <div ref={ref} className="pointer-events-none absolute inset-0" />;
+}
+
 interface Props {
   cityName: string;
+  cityCoords: [number, number];
+  radarImageUrl: string | null; // null = sem imagem boa agora (fora do ar ou atrasada)
   threat: MunicipalityProximityStatus | null;
   arrival: RainArrival | null;
   forecast: CityForecast | null;
@@ -138,6 +176,17 @@ export const HomePanel: React.FC<Props> = (p) => {
           </span>
           {sub && <span className="text-[15px] leading-snug" style={{ color: tone.label }}>{sub}</span>}
         </section>
+
+        <button
+          onClick={p.onOpenRadar}
+          aria-label="Abrir o radar"
+          className="relative h-44 overflow-hidden rounded-[18px] bg-[#e9e5dc] shadow-[0_1px_2px_rgba(0,0,0,0.05),0_6px_18px_rgba(0,0,0,0.06)] cursor-pointer"
+        >
+          {!p.hidden && <MiniMap coords={p.cityCoords} imageUrl={p.radarImageUrl} />}
+          <span className="absolute bottom-2 left-2 z-[500] rounded-full bg-[#fff]/90 px-3 py-1 text-[13px] text-[#22262b]">
+            {p.radarImageUrl ? 'Chuva agora em volta da cidade' : p.statusText}
+          </span>
+        </button>
 
         <button
           onClick={p.onOpenRadar}
