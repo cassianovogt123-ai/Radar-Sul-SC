@@ -111,6 +111,16 @@ export const HomePanel: React.FC<Props> = (p) => {
   const jump = p.lightningJumps[0];
   const fc = p.forecast;
   const title = headline(p.arrival, p.threat);
+  // A frase do mapinha só fala em chuva quando o radar vê chuva na cidade ou chegando nela.
+  const mapCaption = !p.radarImageUrl
+    ? p.statusText
+    : p.arrival?.kind === 'agora'
+    ? 'Chovendo na cidade agora'
+    : p.arrival?.kind === 'radar'
+    ? `Chuva chegando em uns ${p.arrival.leadMin} min`
+    : p.arrival?.kind === 'nenhuma'
+    ? 'Sem chuva perto da cidade'
+    : 'Última imagem do radar';
 
   const avisos = p.alerts.length ? `${p.alerts.length} ${p.alerts.length > 1 ? 'avisos' : 'aviso'}` : 'Nenhum';
   const avisosNota = firstAlert
@@ -184,7 +194,7 @@ export const HomePanel: React.FC<Props> = (p) => {
         >
           {!p.hidden && <MiniMap coords={p.cityCoords} imageUrl={p.radarImageUrl} />}
           <span className="absolute bottom-2 left-2 z-[500] rounded-full bg-[#fff]/90 px-3 py-1 text-[13px] text-[#22262b]">
-            {p.radarImageUrl ? 'Chuva agora em volta da cidade' : p.statusText}
+            {mapCaption}
           </span>
         </button>
 
