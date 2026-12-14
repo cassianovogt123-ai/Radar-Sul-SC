@@ -1,15 +1,16 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { RadarMap } from './components/RadarMap';
+import { RadarMap, Toggle } from './components/RadarMap';
+import { RadarPlayer } from './components/RadarPlayer';
 import { DbzLegend } from './components/DbzLegend';
 import { RadarFrame, RadarMetadata, ConnectionStatus } from './types/radar';
-import { RefreshCw, Play, Pause, Radio, Volume1, Volume2, VolumeX, MessageSquare, X, LayoutGrid } from 'lucide-react';
+import { Volume2, VolumeX, MessageSquare, X, LayoutGrid } from 'lucide-react';
 import { unlockAudio, playRadarAlertChime, playApproachAlertChime, playSonarPing } from './utils/audio';
 declare const __APP_VERSION__: string;
 import { fetchLatestRadarData, fetchPreviousRadarFrame, previousRadarFrameInfo } from './services/radarDirect';
 import { loadSevereStorms, SevereCore } from './services/severeStorms';
 import { loadRadarRainfall, RadarRainfall } from './services/radarRainfall';
 import { checkLightningJumps, FAMILY_CITIES, JUMP_KEEP_MS, jumpTime, LightningJump } from './services/lightningJump';
-import { buildNowcast, NowcastResult, RainArrival, rainArrival, snapToEcho } from './utils/nowcast';
+import { buildNowcast, NOWCAST_LEADS_MIN, NowcastResult, RainArrival, rainArrival, snapToEcho } from './utils/nowcast';
 import { NowcastControl, formatNowcastLabel, formatPastLabel } from './components/NowcastControl';
 import { CityForecast, fetchCityForecasts } from './services/forecast';
 import { CapAlert, alertCoversCity } from './services/capAlerts';
@@ -45,6 +46,11 @@ const BASEMAP_CREDITS: Record<'osm' | 'dark' | 'satellite' | 'topo', string> = {
   satellite: '© Esri · Maxar · Earthstar Geographics',
   topo: '© Esri',
 };
+
+const BRT = { timeZone: 'America/Sao_Paulo', hour12: false } as const;
+const hhmm = (t: number) => new Intl.DateTimeFormat('pt-BR', { ...BRT, hour: '2-digit', minute: '2-digit' }).format(new Date(t));
+const dayTime = (t: number) =>
+  new Intl.DateTimeFormat('pt-BR', { ...BRT, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(t)).replace(',', '');
 
 export default function App() {
   const [currentFrame, setCurrentFrame] = useState<RadarFrame | null>(null);
@@ -83,8 +89,6 @@ export default function App() {
   };
   const [isBeamSoundOn, setIsBeamSoundOn] = useState<boolean>(() => readPref('beamSoundOn', 1) === 1);
   const [beamVolume, setBeamVolume] = useState<number>(() => Math.max(0, Math.min(100, readPref('beamVolume', 60))));
-  const [isBeamPanelOpen, setIsBeamPanelOpen] = useState<boolean>(false);
-  const beamPanelRef = useRef<HTMLDivElement | null>(null);
   // 60% = volume padrão do ping; 100% ≈ 1,7× mais alto
   const beamVolumeFactor = beamVolume / 60;
 
@@ -111,16 +115,6 @@ export default function App() {
     window.addEventListener('pointerdown', unlock, { once: true });
     return () => window.removeEventListener('pointerdown', unlock);
   }, []);
-
-  // Fecha o painel de som do feixe ao tocar fora dele
-  useEffect(() => {
-    if (!isBeamPanelOpen) return;
-    const close = (e: PointerEvent) => {
-      if (beamPanelRef.current && !beamPanelRef.current.contains(e.target as Node)) setIsBeamPanelOpen(false);
-    };
-    window.addEventListener('pointerdown', close);
-    return () => window.removeEventListener('pointerdown', close);
-  }, [isBeamPanelOpen]);
 
   const cycleSweepSpeed = () => {
     setSweepSpeedIdx((i) => {
@@ -553,20 +547,6 @@ export default function App() {
     }
   };
 
-  const getStatusBadge = () => {
-    switch (connectionStatus) {
-      case 'conectado':
-        return { text: 'Ao vivo', title: 'Conectado · dados oficiais', dot: 'bg-emerald-400', ping: true, tone: 'text-emerald-300 border-emerald-400/25 bg-emerald-400/10' };
-      case 'atualizando':
-        return { text: 'Atualizando', title: 'Buscando nova varredura', dot: 'bg-amber-400', ping: true, tone: 'text-amber-300 border-amber-400/25 bg-amber-400/10' };
-      case 'desatualizado':
-        return { text: 'Desatualizado', title: 'Dados com mais de 45 min — alertas desativados', dot: 'bg-orange-400', ping: false, tone: 'text-orange-300 border-orange-400/25 bg-orange-400/10' };
-      case 'indisponivel':
-        return { text: 'Offline', title: 'Servidor indisponível', dot: 'bg-rose-500', ping: false, tone: 'text-rose-300 border-rose-400/25 bg-rose-400/10' };
-    }
-  };
-
-  const status = getStatusBadge();
   const ageLabel = currentFrame
     ? currentFrame.ageMinutes === 0
       ? 'agora'
@@ -574,108 +554,8 @@ export default function App() {
     : null;
 
   return (
-    <div className="tema-claro flex flex-col h-dvh w-screen bg-[#f7f5f0] text-slate-100 font-sans overflow-hidden select-none pb-[env(safe-area-inset-bottom)]">
-      {/* 1. Top bar */}
-      <header className="relative z-30 shrink-0 h-[calc(3.5rem+env(safe-area-inset-top))] px-3 sm:px-5 flex items-center justify-between gap-3 border-b border-white/[0.07] bg-[#f7f5f0]/90 backdrop-blur-xl pt-[env(safe-area-inset-top)]">
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="relative grid place-items-center w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-400/25 to-sky-600/10 border border-cyan-400/30 shrink-0">
-            <Radio className="w-[18px] h-[18px] text-cyan-300" />
-            <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-cyan-300 shadow-[0_0_8px_2px_rgba(46,106,138,0.6)]" />
-          </div>
-          <div className="min-w-0 leading-tight">
-            <h1 className="text-[15px] font-semibold tracking-tight text-white truncate">
-              VogtSonar Sul <span className="hidden sm:inline font-mono text-[11px] font-normal text-slate-400">v{__APP_VERSION__}</span>
-            </h1>
-            <p className="font-mono text-[11px] text-slate-400 truncate">
-              <span className="hidden sm:inline">Radar Chapecó · Defesa Civil SC · Morro da Cruz 822 m</span>
-              <span className="sm:hidden">
-                {connectionStatus === 'indisponivel'
-                  ? 'Radar fora do ar agora'
-                  : connectionStatus === 'desatualizado'
-                  ? 'Radar atrasado'
-                  : ageLabel
-                  ? `Última varredura ${ageLabel}`
-                  : 'Defesa Civil SC'}
-              </span>
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {currentFrame && (
-            <div className="hidden md:flex flex-col items-end leading-tight mr-1 font-mono tabular-nums">
-              <span className="text-[13px] font-medium text-slate-100">{currentFrame.brtDisplay}</span>
-              <span className="text-[11px] text-slate-500">
-                {currentFrame.utcDisplay} · {ageLabel}
-              </span>
-            </div>
-          )}
-
-          <div
-            title={status.title}
-            className={`inline-flex items-center gap-2 h-8 px-2.5 rounded-full border text-[11px] font-medium ${status.tone}`}
-          >
-            <span className="relative flex h-2 w-2">
-              {status.ping && (
-                <span className={`absolute inline-flex h-full w-full rounded-full opacity-60 animate-ping ${status.dot}`} />
-              )}
-              <span className={`relative inline-flex h-2 w-2 rounded-full ${status.dot}`} />
-            </span>
-            <span className="hidden sm:inline">{status.text}</span>
-          </div>
-
-          <div className="w-px h-6 bg-white/10 mx-0.5 hidden sm:block" />
-
-          <button
-            onClick={backToPanel}
-            className="btn btn-icon sm:w-auto sm:px-3"
-            aria-label="Voltar ao painel"
-            title="Voltar ao painel"
-          >
-            <LayoutGrid className="w-4 h-4" />
-            <span className="hidden sm:inline">Painel</span>
-          </button>
-
-          <button
-            onClick={handleToggleAudio}
-            data-active={isAudioEnabled}
-            className="btn btn-icon sm:w-auto sm:px-3"
-            aria-pressed={isAudioEnabled}
-            aria-label={isAudioEnabled ? 'Desativar alerta sonoro' : 'Ativar alerta sonoro'}
-            title={
-              isAudioEnabled
-                ? 'Alerta sonoro ativado — clique para silenciar'
-                : 'Ativar alerta sonoro para nova chuva (≥10 dBZ)'
-            }
-          >
-            {isAudioEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
-            <span className="hidden sm:inline">{isAudioEnabled ? 'Alerta ativo' : 'Ativar alerta'}</span>
-          </button>
-
-          <button
-            onClick={() => setIsChatOpen(!isChatOpen)}
-            data-active={isChatOpen}
-            className="btn btn-icon sm:w-auto sm:px-3"
-            aria-label="Abrir chat regional"
-            title="Chat comunitário de Chapecó e Oeste de SC"
-          >
-            <MessageSquare className="w-4 h-4" />
-            <span className="hidden sm:inline">Chat</span>
-          </button>
-
-          <button
-            onClick={() => fetchLatestRadar(true)}
-            disabled={isRefreshing}
-            className="btn btn-icon"
-            aria-label="Atualizar varredura"
-            title="Buscar nova varredura no servidor da Defesa Civil SC"
-          >
-            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-cyan-300' : ''}`} />
-          </button>
-        </div>
-      </header>
-
-      {/* 2. Radar viewport */}
+    <div className="tema-claro flex flex-col h-dvh w-screen bg-[#f7f5f0] text-slate-100 font-sans overflow-hidden select-none pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+      {/* Tela do radar: mapa inteiro, barra de cores em cima, abas, tocador embaixo */}
       <main className="flex-1 relative w-full overflow-hidden">
         <RadarMap
           currentFrame={currentFrame}
@@ -702,11 +582,109 @@ export default function App() {
           severeCores={severe.now}
           severeTrack={severe.track}
           lightningJumps={lightningJumps}
+          onRefresh={() => fetchLatestRadar(true)}
+          isRefreshing={isRefreshing}
+          menuExtra={
+            <>
+              <div>
+                <span className="eyebrow">Ajustes</span>
+                <label className="mt-1.5 flex items-center gap-2.5" title="Força das cores da chuva no mapa">
+                  <span className="text-[13px] text-slate-100 shrink-0">Cores da chuva</span>
+                  <input
+                    type="range"
+                    min={10}
+                    max={100}
+                    value={opacity}
+                    onChange={(e) => setOpacity(Number(e.target.value))}
+                    className="range-cyan flex-1"
+                    style={{ ['--fill' as string]: `${((opacity - 10) / 90) * 100}%` }}
+                    aria-label="Força das cores da chuva"
+                  />
+                  <span className="font-mono text-[11px] text-slate-300 tabular-nums w-8 text-right">{opacity}%</span>
+                </label>
+                <button onClick={handleToggleAudio} role="switch" aria-checked={isAudioEnabled} className="mt-1 w-full flex items-center justify-between gap-3 py-1.5 text-left cursor-pointer">
+                  <span className="leading-tight">
+                    <span className="block text-[13px] font-medium text-slate-100">Alerta sonoro de chuva</span>
+                    <span className="block text-[11px] text-slate-400">Toca quando a chuva chega perto da sua cidade</span>
+                  </span>
+                  <Toggle on={isAudioEnabled} />
+                </button>
+                <button onClick={() => setIsSweepActive(!isSweepActive)} role="switch" aria-checked={isSweepActive} className="w-full flex items-center justify-between gap-3 py-1.5 text-left cursor-pointer">
+                  <span className="leading-tight">
+                    <span className="block text-[13px] font-medium text-slate-100">Feixe girando</span>
+                    <span className="block text-[11px] text-slate-400">Linha do radar e círculo de alcance</span>
+                  </span>
+                  <Toggle on={isSweepActive} />
+                </button>
+                {isSweepActive && (
+                  <div className="flex items-center gap-2 pb-1">
+                    <button
+                      onClick={cycleSweepSpeed}
+                      className="btn font-mono tabular-nums"
+                      title="Velocidade do feixe (toque para trocar)"
+                      aria-label={`Velocidade do feixe ${SWEEP_SPEEDS[sweepSpeedIdx].label}`}
+                    >
+                      {SWEEP_SPEEDS[sweepSpeedIdx].label}
+                    </button>
+                    <button onClick={toggleBeamSound} data-active={isBeamSoundOn} className="btn btn-icon" aria-pressed={isBeamSoundOn} aria-label="Som do feixe" title="Som do feixe: ping quando a linha passa na chuva">
+                      {isBeamSoundOn ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                    </button>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={5}
+                      value={beamVolume}
+                      onChange={(e) => changeBeamVolume(Number(e.target.value))}
+                      onPointerUp={testBeamSound}
+                      onKeyUp={testBeamSound}
+                      disabled={!isBeamSoundOn}
+                      className={`range-cyan flex-1 ${isBeamSoundOn ? '' : 'opacity-40'}`}
+                      style={{ ['--fill' as string]: `${beamVolume}%` }}
+                      aria-label="Volume do som do feixe"
+                    />
+                  </div>
+                )}
+                <button onClick={() => setIsChatOpen(!isChatOpen)} className="mt-1 btn w-full justify-center">
+                  <MessageSquare className="w-4 h-4" />
+                  <span>Chat da região</span>
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-500 leading-snug">
+                VogtSonar Sul v{__APP_VERSION__} · Radar de Chapecó, Defesa Civil SC · a cada ~6 min
+              </p>
+            </>
+          }
         />
+
+        {/* Barra de cores da chuva (dBZ), de ponta a ponta */}
+        <div className="absolute inset-x-0 top-0 z-[560]">
+          <DbzLegend />
+        </div>
+
+        {/* Sua cidade + volta ao painel (canto de cima, à esquerda) */}
+        <div className="absolute top-[4.75rem] left-3 sm:left-4 lg:top-7 z-[500] flex items-stretch gap-1.5 max-w-[calc(100%-5.5rem)] sm:max-w-[16rem]">
+          <button onClick={backToPanel} className="glass grid place-items-center w-11 shrink-0 rounded-xl cursor-pointer text-cyan-300" aria-label="Voltar ao painel" title="Voltar ao painel">
+            <LayoutGrid className="w-5 h-5" />
+          </button>
+          <button onClick={() => openMunicipality(myCityInfo.name)} className="glass rounded-xl px-3 py-1.5 text-left leading-tight min-w-0 cursor-pointer" title="Ver detalhes e alertas da sua cidade">
+            <span className="eyebrow block">Sua cidade</span>
+            <span className="block text-[14px] font-semibold text-slate-100 truncate">{myCityInfo.name}</span>
+            <span className="block text-[11px] text-slate-400 truncate">
+              {rainArrivalCity?.kind === 'agora'
+                ? 'Chuva em cima agora'
+                : rainArrivalCity?.kind === 'radar'
+                ? `Chuva chegando em ~${rainArrivalCity.leadMin} min`
+                : rainArrivalCity
+                ? 'Sem chuva chegando'
+                : 'Calculando…'}
+            </span>
+          </button>
+        </div>
 
         {lightningJumps.some((j) => j.at > jumpDismissedAt) && (
           // abaixo das janelas (detalhes, chat, guia do Pingo); some ao fechar e só volta com um salto novo
-          <div role="alert" className="absolute top-[9.5rem] lg:top-14 left-1/2 -translate-x-1/2 z-[520] w-[min(92%,26rem)] rounded-xl border border-amber-400 bg-amber-950 pl-3 pr-9 py-2 text-xs text-amber-100 shadow-lg">
+          <div role="alert" className="absolute top-[10.5rem] lg:top-[7.5rem] left-1/2 -translate-x-1/2 z-[520] w-[min(92%,26rem)] rounded-xl border border-amber-400 bg-amber-950 pl-3 pr-9 py-2 text-xs text-amber-100 shadow-lg">
             <button
               onClick={() => setJumpDismissedAt(Date.now())}
               aria-label="Fechar aviso de salto de raios"
@@ -720,141 +698,50 @@ export default function App() {
           </div>
         )}
 
-        {/* Bottom overlay: legend (left) + controls (right); stacks on mobile */}
-        <div className={`pointer-events-none absolute inset-x-3 bottom-3 sm:inset-x-4 sm:bottom-4 z-[500] flex flex-col-reverse items-stretch gap-2 sm:flex-row sm:items-end sm:justify-between transition-[right] duration-200 ${isChatOpen ? 'sm:right-[25rem]' : ''}`}>
-          <div className="pointer-events-auto">
-            <DbzLegend />
-          </div>
-
-          <div className="pointer-events-auto relative glass rounded-2xl p-2 flex items-center justify-between sm:justify-start gap-2 sm:gap-3">
-            <button
-              onClick={() => setIsSweepActive(!isSweepActive)}
-              data-active={isSweepActive}
-              className="btn"
-              aria-pressed={isSweepActive}
-              title="Ligar ou pausar a animação do feixe de varredura"
-            >
-              {isSweepActive ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              <span>{isSweepActive ? 'Pausar feixe' : 'Girar feixe'}</span>
-            </button>
-
-            <button
-              onClick={cycleSweepSpeed}
-              className="btn font-mono tabular-nums"
-              title="Velocidade do feixe (toque para trocar)"
-              aria-label={`Velocidade do feixe ${SWEEP_SPEEDS[sweepSpeedIdx].label}`}
-            >
-              {SWEEP_SPEEDS[sweepSpeedIdx].label}
-            </button>
-
-            <div ref={beamPanelRef}>
-              <button
-                onClick={() => setIsBeamPanelOpen(!isBeamPanelOpen)}
-                data-active={isBeamPanelOpen}
-                className="btn btn-icon"
-                aria-haspopup="dialog"
-                aria-expanded={isBeamPanelOpen}
-                aria-label={isBeamSoundOn ? `Som do feixe ligado, volume ${beamVolume}%` : 'Som do feixe desligado'}
-                title="Som do feixe: ligar/desligar e volume"
-              >
-                {!isBeamSoundOn || beamVolume === 0 ? (
-                  <VolumeX className="w-4 h-4 text-slate-400" />
-                ) : beamVolume < 50 ? (
-                  <Volume1 className="w-4 h-4" />
-                ) : (
-                  <Volume2 className="w-4 h-4" />
-                )}
-              </button>
-
-              {isBeamPanelOpen && (
-                <div
-                  role="dialog"
-                  aria-label="Som do feixe"
-                  className="absolute bottom-full right-0 mb-2 w-72 max-w-full glass bg-[#fffdf9]/95 rounded-2xl p-3 flex flex-col gap-3 shadow-xl"
-                >
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="leading-tight">
-                      <span className="block text-[13px] font-medium text-slate-100">Som do feixe</span>
-                      <span className="block text-[11px] text-slate-400">Ping quando a linha passa na nuvem</span>
-                    </div>
-                    <button
-                      role="switch"
-                      aria-checked={isBeamSoundOn}
-                      onClick={toggleBeamSound}
-                      className={`relative h-6 w-11 shrink-0 rounded-full transition-colors cursor-pointer ${
-                        isBeamSoundOn ? 'bg-cyan-500' : 'bg-white/15'
-                      }`}
-                    >
-                      <span
-                        className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-[#fff] shadow transition-transform ${
-                          isBeamSoundOn ? 'translate-x-5' : ''
-                        }`}
-                      />
-                    </button>
-                  </div>
-
-                  <label className={`flex flex-col gap-2 ${isBeamSoundOn ? '' : 'opacity-40 pointer-events-none'}`}>
-                    <span className="flex items-center justify-between">
-                      <span className="eyebrow">Volume</span>
-                      <span className="font-mono text-[11px] text-slate-300 tabular-nums">{beamVolume}%</span>
-                    </span>
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={5}
-                      value={beamVolume}
-                      onChange={(e) => changeBeamVolume(Number(e.target.value))}
-                      onPointerUp={testBeamSound}
-                      onKeyUp={testBeamSound}
-                      className="range-cyan w-full"
-                      style={{ ['--fill' as string]: `${beamVolume}%` }}
-                      aria-label="Volume do som do feixe"
-                      disabled={!isBeamSoundOn}
-                    />
-                  </label>
-
-                  <button onClick={testBeamSound} className="btn justify-center" disabled={!isBeamSoundOn || beamVolume === 0}>
-                    <Volume2 className="w-3.5 h-3.5" />
-                    <span>Testar som</span>
-                  </button>
-
-                  <p className="text-[11px] leading-snug text-slate-500">
-                    O alerta de chuva (botão de som no topo) é separado e não muda aqui.
-                  </p>
-                </div>
-              )}
-            </div>
-
-            <NowcastControl
-              result={nowcast}
-              isComputing={isNowcastComputing}
-              leadMin={timelineLead}
-              onChangeLead={setNowcastLead}
-              pastSteps={pastSteps.map((s) => s.min)}
-              cityName={myCityInfo.name}
-              arrival={rainArrivalCity}
-              forecast={cityForecasts[myCityInfo.name] ?? null}
-            />
-
-            <label className="flex items-center gap-2 sm:gap-2.5 pr-1 sm:pr-2" title="Opacidade dos ecos">
-              <span className="eyebrow hidden sm:inline">Ecos</span>
-              <input
-                type="range"
-                min={10}
-                max={100}
-                value={opacity}
-                onChange={(e) => setOpacity(Number(e.target.value))}
-                className="range-cyan w-12 min-[400px]:w-20 sm:w-28"
-                style={{ ['--fill' as string]: `${((opacity - 10) / 90) * 100}%` }}
-                aria-label="Opacidade dos ecos do radar"
+        {/* Tocador do radar (canto de baixo, à esquerda) */}
+        <div className="absolute inset-x-3 bottom-4 sm:right-auto sm:left-4 z-[500]">
+          <RadarPlayer
+            steps={[...pastSteps.map((p) => p.min), 0, ...(nowcast?.ok ? NOWCAST_LEADS_MIN : [])]}
+            leadMin={timelineLead}
+            onChangeLead={setNowcastLead}
+            title={
+              connectionStatus === 'indisponivel'
+                ? 'Radar fora do ar agora'
+                : connectionStatus === 'desatualizado'
+                ? 'Radar Chapecó atrasado'
+                : 'Radar Chapecó · Defesa Civil SC'
+            }
+            timeText={
+              timelineLead > 0 && nowcastFrame
+                ? `previsão ~${hhmm(nowcastFrame.validAt)}`
+                : timelineLead < 0
+                ? shownPast
+                  ? dayTime(shownPast.timestamp)
+                  : `${timelineLead} min`
+                : currentFrame
+                ? dayTime(currentFrame.timestamp)
+                : 'buscando…'
+            }
+            ageText={currentFrame ? (currentFrame.ageMinutes === 0 ? 'agora' : `${currentFrame.ageMinutes} min`) : null}
+            stale={connectionStatus === 'desatualizado' || connectionStatus === 'indisponivel'}
+            details={
+              <NowcastControl
+                result={nowcast}
+                isComputing={isNowcastComputing}
+                leadMin={timelineLead}
+                onChangeLead={setNowcastLead}
+                pastSteps={pastSteps.map((s) => s.min)}
+                cityName={myCityInfo.name}
+                arrival={rainArrivalCity}
+                forecast={cityForecasts[myCityInfo.name] ?? null}
+                detailsOnly
               />
-              <span className="hidden min-[400px]:inline font-mono text-[11px] text-slate-300 tabular-nums w-8 text-right">
-                {opacity}%
-              </span>
-            </label>
-          </div>
+            }
+          />
         </div>
+
+        {/* Créditos do mapa */}
+        <span className="pointer-events-none absolute right-2 bottom-0.5 z-[400] text-[9px] text-slate-500">{BASEMAP_CREDITS[baseMapType]}</span>
 
         {monitorMode === 'satelite' && <SatelliteView nowcast={nowcast} nowcastComputing={isNowcastComputing} />}
         {monitorMode === 'rios' && <HydroView />}
@@ -865,24 +752,6 @@ export default function App() {
         <PingoFloater />
         <UpdateGate />
       </main>
-
-      {/* 3. Footer */}
-      <footer className="hidden sm:flex shrink-0 h-8 px-5 items-center justify-between gap-4 border-t border-white/[0.07] bg-[#f7f5f0]/90 font-mono text-[11px] text-slate-500">
-        <div className="flex items-center gap-2 truncate">
-          <span>Alcance 250 km</span>
-          <span className="text-slate-700">·</span>
-          <span>Limiar de alerta ≥10 dBZ</span>
-          <span className="text-slate-700">·</span>
-          <span>WGS84</span>
-          <span className="text-slate-700">·</span>
-          <span>v{__APP_VERSION__}</span>
-        </div>
-        <div className="flex items-center gap-2 truncate">
-          <span className="text-cyan-300/70">Varredura a cada ~6 min</span>
-          <span className="text-slate-700">·</span>
-          <span className="truncate">{BASEMAP_CREDITS[baseMapType]}</span>
-        </div>
-      </footer>
 
       {/* Detalhes do município: radar + previsão + alertas da Defesa Civil */}
       {selectedMunicipality && (() => {

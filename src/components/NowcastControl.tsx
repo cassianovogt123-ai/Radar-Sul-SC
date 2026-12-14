@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Clock, Pause, Play, Loader2 } from 'lucide-react';
+import { ChevronUp, Clock, Pause, Play, Loader2 } from 'lucide-react';
 import { NOWCAST_LEADS_MIN, NowcastResult, RainArrival } from '../utils/nowcast';
 import type { CityForecast } from '../services/forecast';
 
@@ -20,6 +20,8 @@ interface NowcastControlProps {
   cityName?: string;
   arrival?: RainArrival | null;
   forecast?: CityForecast | null;
+  /** só o botão de detalhes (setinha): a linha do tempo fica no tocador do radar */
+  detailsOnly?: boolean;
 }
 
 const hhmm = new Intl.DateTimeFormat('pt-BR', {
@@ -57,6 +59,7 @@ export const NowcastControl: React.FC<NowcastControlProps> = ({
   cityName = 'Chapecó',
   arrival = null,
   forecast = null,
+  detailsOnly = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -96,14 +99,20 @@ export const NowcastControl: React.FC<NowcastControlProps> = ({
       <button
         onClick={() => setIsOpen(!isOpen)}
         data-active={isOpen || active}
-        className="btn btn-icon sm:w-auto sm:px-3"
+        className={detailsOnly ? 'btn btn-icon' : 'btn btn-icon sm:w-auto sm:px-3'}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
-        aria-label={active ? `Linha do tempo em ${stepLabel(leadMin)} minutos` : 'Linha do tempo do radar'}
-        title="Linha do tempo: última hora do radar, agora e a próxima hora"
+        aria-label={detailsOnly ? 'Detalhes: chegada da chuva e próximas 24 h' : active ? `Linha do tempo em ${stepLabel(leadMin)} minutos` : 'Linha do tempo do radar'}
+        title={detailsOnly ? 'Chegada da chuva e próximas 24 h' : 'Linha do tempo: última hora do radar, agora e a próxima hora'}
       >
-        <Clock className={`w-4 h-4 ${leadMin > 0 ? 'text-amber-300' : leadMin < 0 ? 'text-sky-300' : ''}`} />
-        <span className="hidden sm:inline">{active ? `${stepLabel(leadMin)} min` : 'Tempo'}</span>
+        {detailsOnly ? (
+          <ChevronUp className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        ) : (
+          <>
+            <Clock className={`w-4 h-4 ${leadMin > 0 ? 'text-amber-300' : leadMin < 0 ? 'text-sky-300' : ''}`} />
+            <span className="hidden sm:inline">{active ? `${stepLabel(leadMin)} min` : 'Tempo'}</span>
+          </>
+        )}
       </button>
 
       {isOpen && (
@@ -113,10 +122,12 @@ export const NowcastControl: React.FC<NowcastControlProps> = ({
           className="absolute bottom-full right-0 mb-2 w-80 max-w-full glass bg-[#fffdf9]/95 rounded-2xl p-3 flex flex-col gap-3 shadow-xl"
         >
           <div className="leading-tight">
-            <span className="block text-[13px] font-medium text-slate-100">Linha do tempo</span>
+            <span className="block text-[13px] font-medium text-slate-100">{detailsOnly ? `Chuva em ${cityName}` : 'Linha do tempo'}</span>
             <span className="block text-[11px] text-slate-400">Última hora do radar · agora · próxima hora</span>
           </div>
 
+{!detailsOnly && (
+<>
           <div className="space-y-1">
             <input
               type="range"
@@ -157,6 +168,9 @@ export const NowcastControl: React.FC<NowcastControlProps> = ({
               Agora
             </button>
           </div>
+
+</>
+)}
 
           <p className="text-[12px] leading-snug text-slate-200">{arrivalText(cityName, arrival, forecast)}</p>
 
