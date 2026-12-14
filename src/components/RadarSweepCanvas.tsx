@@ -283,6 +283,8 @@ export const RadarSweepCanvas: React.FC<RadarSweepCanvasProps> = ({
 
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
+      // feixe desligado: não desenha círculo, marcas nem linha (a chuva vem da camada normal do mapa)
+      if (!isSweepActive) return;
       // daqui em diante tudo é desenhado em coordenadas do mapa (pontos de tela)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 

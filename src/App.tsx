@@ -49,7 +49,7 @@ export default function App() {
   const [currentFrame, setCurrentFrame] = useState<RadarFrame | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('conectado');
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
-  const [isSweepActive, setIsSweepActive] = useState<boolean>(true);
+  const [isSweepActive, setIsSweepActive] = useState<boolean>(false); // tela limpa por padrão: sem círculo, feixe nem som
   // Velocidade do feixe (voltas por minuto); o som acompanha a linha em qualquer uma
   const SWEEP_SPEEDS = [
     { rpm: 3, label: '1×' },

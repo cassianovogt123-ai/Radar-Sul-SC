@@ -1,8 +1,8 @@
 // Nuvens do satélite GOES-19 (infravermelho, banda 13) por baixo do radar, no mesmo mapa.
-// Mesma fonte pública da aba Satélite (SSEC RealEarth). Usa a penúltima imagem: a última pode estar incompleta.
+// Mesma fonte e mesmo horário da aba Satélite (SSEC RealEarth): a imagem mais nova já completa sobre a região.
 import { useEffect, useState } from 'react';
 import L from 'leaflet';
-import { REALEARTH, getText, parseRealEarthTime, realEarthStamp } from './SatelliteView';
+import { REALEARTH, fetchReadyTimes, realEarthStamp } from './SatelliteView';
 
 const PRODUCT = 'G19-ABI-FD-BAND13';
 const STALE_MS = 60 * 60000;
@@ -18,9 +18,8 @@ export function useSatelliteOverlay(map: L.Map | null, enabled: boolean): number
     let alive = true;
     const load = async () => {
       try {
-        const json = JSON.parse(await getText(`${REALEARTH}/api/times?products=${PRODUCT}`));
-        const times = ((json?.[PRODUCT] || []) as string[]).map(parseRealEarthTime).filter((t) => !isNaN(t)).sort((a, b) => a - b);
-        const t = times.length > 1 ? times[times.length - 2] : times[0];
+        const times = await fetchReadyTimes('realearth', 'ir');
+        const t = times[times.length - 1];
         if (!alive) return;
         if (!t || Date.now() - t > STALE_MS) throw new Error('sem imagem recente');
         const next = L.tileLayer(`${REALEARTH}/tiles/${PRODUCT}/${realEarthStamp(t)}/{z}/{x}/{y}.png`, {
