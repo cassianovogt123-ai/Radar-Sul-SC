@@ -13,6 +13,8 @@ export interface RainCell {
   speedKmh: number | null;
   directionDeg: number | null;
   directionText: string;
+  /** Pontos da célula: lat, lon, dBZ, lat, lon, dBZ... (para saber a chuva bem em cima da cidade) */
+  pts?: number[];
 }
 
 export type ThreatLevel = 'verde' | 'amarelo' | 'laranja' | 'vermelho';
@@ -166,6 +168,7 @@ export function extractCellsFromPixels(
         let count = 0;
         let maxDbz = 0;
         let sumDbz = 0;
+        const pts: number[] = [];
 
         while (queue.length > 0) {
           const curr = queue.pop()!;
@@ -178,6 +181,11 @@ export function extractCellsFromPixels(
           sumDbz += dbzVal;
           if (dbzVal > maxDbz) maxDbz = dbzVal;
           count++;
+          pts.push(
+            metadata.maxLat - ((cy_ * step) / height) * (metadata.maxLat - metadata.minLat),
+            metadata.minLon + ((cx_ * step) / width) * (metadata.maxLon - metadata.minLon),
+            dbzVal
+          );
 
           // 4-way neighbors
           const neighbors = [
@@ -223,6 +231,7 @@ export function extractCellsFromPixels(
             speedKmh: null,
             directionDeg: null,
             directionText: 'Trajetória em cálculo',
+            pts,
           });
         }
       }
@@ -373,19 +382,43 @@ export function evaluateMunicipalityThreat(
     };
   }
 
+  // Chuva de verdade perto da cidade: o pixel mais perto e o dBZ mais alto a até 4 km.
+  // (Uma área de chuva grande tem o dBZ máximo longe da cidade e um "raio" que cobre buracos sem chuva.)
+  let nearestPtKm = Infinity;
+  let localDbz = 0;
+  for (const cell of cells) {
+    const pts = cell.pts;
+    if (!pts) continue;
+    for (let i = 0; i < pts.length; i += 3) {
+      const d = haversineDistanceKm(pts[i], pts[i + 1], cityLat, cityLon);
+      if (d < nearestPtKm) {
+        nearestPtKm = d;
+        closestCell = cell;
+      }
+      if (d <= 4 && pts[i + 2] >= 25 && pts[i + 2] > localDbz) localDbz = pts[i + 2];
+    }
+  }
+  const hasPts = nearestPtKm !== Infinity;
+  if (hasPts) minDistance = haversineDistanceKm(closestCell.centroidLat, closestCell.centroidLon, cityLat, cityLon);
+
   const roundedDistance = Math.round(minDistance);
-  const effectiveEdgeDist = Math.max(0, Math.round(minDistance - closestCell.radiusKm));
+  const effectiveEdgeDist = hasPts
+    ? localDbz
+      ? 0
+      : Math.max(1, Math.round(nearestPtKm))
+    : Math.max(0, Math.round(minDistance - closestCell.radiusKm));
 
   // 1. Is rain already over the city?
   if (effectiveEdgeDist === 0) {
-    const isSevere = closestCell.maxDbz >= 45;
+    const dbzHere = localDbz || closestCell.maxDbz;
+    const isSevere = dbzHere >= 45;
     return {
       cityName,
       state,
       coords: cityCoords,
       threatLevel: isSevere ? 'vermelho' : 'laranja',
       threatTitle: isSevere ? 'Chuva Forte Sobre o Município' : 'Chuva Ativa Sobre o Município',
-      threatDescription: `Precipitação sobre a área urbana (${closestCell.maxDbz} dBZ detectados).`,
+      threatDescription: `Precipitação sobre a área urbana (${dbzHere} dBZ detectados).`,
       closestCell,
       distanceKm: roundedDistance,
       effectiveEdgeDistanceKm: 0,
