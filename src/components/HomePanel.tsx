@@ -132,14 +132,30 @@ export const HomePanel: React.FC<Props> = (p) => {
   }, [p.cityCoords]);
 
   const tone = TONE[p.threat?.threatLevel ?? 'verde'];
-  const sub = p.threat && p.threat.threatLevel !== 'verde' ? p.threat.threatDescription : null;
+  // Pluviômetro da ANA no rio (só se a estação fica a até 10 km da cidade): se as 2 últimas leituras,
+  // recentes, deram 0 mm, a chuva que o radar vê lá no alto não está chegando no chão.
+  const st = HYDRO_STATIONS[0];
+  const pluvio = river?.readings.filter((r) => r.chuvaMm != null).slice(-2) ?? [];
+  const chaoSeco =
+    p.arrival?.kind === 'agora' &&
+    haversineDistanceKm(p.cityCoords[0], p.cityCoords[1], st.lat, st.lon) <= 10 &&
+    pluvio.length === 2 &&
+    Date.now() - pluvio[1].t < 45 * 60000 &&
+    pluvio.every((r) => r.chuvaMm === 0);
+  const sub = chaoSeco
+    ? `O radar vê chuva por cima, mas o pluviômetro de ${st.nome} não marcou chuva desde as ${hhmm(pluvio[0].t)}.`
+    : p.threat && p.threat.threatLevel !== 'verde'
+    ? p.threat.threatDescription
+    : null;
   const firstAlert = p.alerts[0];
   const jump = p.lightningJumps[0];
   const fc = p.forecast;
-  const title = headline(p.arrival, p.threat);
+  const title = chaoSeco ? 'Sem chuva no chão agora' : headline(p.arrival, p.threat);
   // A frase do mapinha só fala em chuva quando o radar vê chuva na cidade ou chegando nela.
   const mapCaption = !p.radarImageUrl
     ? p.statusText
+    : chaoSeco
+    ? 'Chuva só no alto, sem chuva no chão'
     : p.arrival?.kind === 'agora'
     ? 'Chovendo na cidade agora'
     : p.arrival?.kind === 'radar'
@@ -185,7 +201,7 @@ export const HomePanel: React.FC<Props> = (p) => {
   const proximas = fc ? `Próximas 6 h: ${fc.sum6h < 0.2 ? 'sem chuva prevista' : `${mm(fc.sum6h)} de chuva prevista`}` : null;
 
   // Cor do ícone do Windows: o nível do radar, e amarelo no mínimo se vem chuva ou há aviso oficial.
-  const baseLevel = p.threat?.threatLevel ?? 'verde';
+  const baseLevel = chaoSeco ? 'verde' : p.threat?.threatLevel ?? 'verde';
   const level =
     baseLevel === 'verde' && (p.arrival?.kind === 'agora' || p.arrival?.kind === 'radar' || p.alerts.length) ? 'amarelo' : baseLevel;
   const summary = JSON.stringify({
