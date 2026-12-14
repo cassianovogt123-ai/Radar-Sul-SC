@@ -105,8 +105,16 @@ export const HomePanel: React.FC<Props> = (p) => {
     const station = HYDRO_STATIONS[0]; // Rio Uruguai em Itapiranga
     const load = () => fetchHydroStation(station).then(setRiver, () => {});
     load();
-    const id = setInterval(load, 15 * 60 * 1000);
-    return () => clearInterval(id);
+    // A ANA lê a cada 15 min; com o app em segundo plano o relógio para, então relê ao voltar.
+    const id = setInterval(load, 5 * 60 * 1000);
+    const onShow = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener('focus', onShow);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener('focus', onShow);
+    };
   }, []);
 
   // Só para o resumo do Windows: estação da Defesa Civil (rajada) e raio mais perto (satélite).
@@ -155,7 +163,10 @@ export const HomePanel: React.FC<Props> = (p) => {
   const raios = jump ? 'Aumentando' : fc ? (fc.thunder24h ? 'Trovoada hoje' : 'Sem trovoada') : '–';
   const raiosNota = jump ? `perto de ${jump.city}` : fc ? `rajada até ${Math.round(fc.maxGust24h)} km/h` : 'previsão carregando';
   const rio = river?.trend ? TREND_LABEL[river.trend] : '–';
-  const rioNota = river?.last?.nivelCm != null ? `${(river.last.nivelCm / 100).toFixed(2).replace('.', ',')} m` : 'sem leitura agora';
+  const rioNota =
+    river?.last?.nivelCm != null
+      ? `${(river.last.nivelCm / 100).toFixed(2).replace('.', ',')} m às ${new Date(river.last.t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+      : 'sem leitura agora';
   // Pluviômetro da própria estação do rio: soma a hora até a última leitura, se ela tiver até 90 min.
   const comChuva = river?.readings.filter((r) => r.chuvaMm != null) ?? [];
   const ultChuva = comChuva[comChuva.length - 1];
