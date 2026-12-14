@@ -211,7 +211,7 @@ async function isFrameComplete(source: SourceId, product: ProductId, t: number):
 }
 
 /** Lista os últimos horários publicados e descarta os que ainda não estão completos. */
-async function fetchReadyTimes(source: SourceId, product: ProductId): Promise<number[]> {
+export async function fetchReadyTimes(source: SourceId, product: ProductId): Promise<number[]> {
   const all = (await listTimes(source, product)).filter((t) => Date.now() - t < 6 * 3600 * 1000);
   // do mais novo para o mais antigo, até achar o primeiro horário completo (no máx. 6 tentativas)
   let lastReady = -1;
