@@ -74,16 +74,25 @@ async function tileAlpha(stamp: string, tx: number, ty: number): Promise<Uint8Cl
   return data;
 }
 
-/** Área com raios (pixels ≈ km²) num raio de 30 km da cidade, num horário. */
-async function activity(stamp: string, lat: number, lon: number): Promise<{ count: number; center: [number, number] }> {
+/** Pixels com raios num círculo em volta da cidade: o círculo pode cair em até 4 tiles, baixa todos antes. */
+async function around(stamp: string, lat: number, lon: number, radiusKm: number) {
   const c = worldPx(lat, lon);
   const kmPerPx = (40075 * Math.cos((lat * Math.PI) / 180)) / (256 * 2 ** Z);
-  const r = RADIUS_KM / kmPerPx;
-  // o círculo pode cair em até 4 tiles: baixa todos antes de contar
+  const r = radiusKm / kmPerPx;
   const tiles = new Map<string, Uint8ClampedArray | null>();
   for (const ty of new Set([Math.floor((c.y - r) / 256), Math.floor((c.y + r) / 256)]))
     for (const tx of new Set([Math.floor((c.x - r) / 256), Math.floor((c.x + r) / 256)]))
       tiles.set(`${tx}/${ty}`, await tileAlpha(stamp, tx, ty));
+  const hit = (wx: number, wy: number) => {
+    const px = tiles.get(`${Math.floor(wx / 256)}/${Math.floor(wy / 256)}`);
+    return !!px && px[((wy % 256) * 256 + (wx % 256)) * 4 + 3] > 0;
+  };
+  return { c, r, kmPerPx, hit };
+}
+
+/** Área com raios (pixels ≈ km²) num raio de 30 km da cidade, num horário. */
+async function activity(stamp: string, lat: number, lon: number): Promise<{ count: number; center: [number, number] }> {
+  const { c, r, hit } = await around(stamp, lat, lon, RADIUS_KM);
   let count = 0;
   // raios agrupados em quadrados de ~6 km: o marcador vai no núcleo mais denso, não na média de tudo
   // (a média de dois núcleos separados caía no meio, onde não chove)
@@ -94,8 +103,7 @@ async function activity(stamp: string, lat: number, lon: number): Promise<{ coun
       if (dx * dx + dy * dy > r * r) continue;
       const wx = Math.floor(c.x + dx);
       const wy = Math.floor(c.y + dy);
-      const px = tiles.get(`${Math.floor(wx / 256)}/${Math.floor(wy / 256)}`);
-      if (px && px[((wy % 256) * 256 + (wx % 256)) * 4 + 3] > 0) {
+      if (hit(wx, wy)) {
         count++;
         const k = `${Math.floor(wx / BIN)}/${Math.floor(wy / BIN)}`;
         const b = bins.get(k) ?? { n: 0, sx: 0, sy: 0 };
@@ -115,14 +123,18 @@ async function activity(stamp: string, lat: number, lon: number): Promise<{ coun
   return { count, center: [cLat, ((top.sx / top.n + 0.5) / n) * 360 - 180] };
 }
 
+/** Horários do produto de raios dos últimos `maxMin` minutos, do mais antigo para o mais novo. */
+async function recentTimes(maxMin: number): Promise<number[]> {
+  const json = JSON.parse(await getText(`${REALEARTH}/api/times?products=${PRODUCT}`));
+  return ((json?.[PRODUCT] || []) as string[])
+    .map(parseRealEarthTime)
+    .filter((t) => !isNaN(t) && Date.now() - t < maxMin * 60000)
+    .sort((a, b) => a - b);
+}
+
 /** Procura salto de raios perto de cada cidade nos últimos 12 minutos. */
 export async function checkLightningJumps(cities: WatchCity[]): Promise<LightningJump[]> {
-  const json = JSON.parse(await getText(`${REALEARTH}/api/times?products=${PRODUCT}`));
-  const times = ((json?.[PRODUCT] || []) as string[])
-    .map(parseRealEarthTime)
-    .filter((t) => !isNaN(t) && Date.now() - t < 30 * 60000)
-    .sort((a, b) => a - b)
-    .slice(-MINUTES);
+  const times = (await recentTimes(30)).slice(-MINUTES);
   const jumps: LightningJump[] = [];
   for (const city of cities) {
     const acts = [];
@@ -131,4 +143,20 @@ export async function checkLightningJumps(cities: WatchCity[]): Promise<Lightnin
     if (r.jump) jumps.push({ city: city.name, before: r.before, now: r.now, coords: acts[acts.length - 1].center, at: Date.now() });
   }
   return jumps;
+}
+
+/** Raio mais perto da cidade nos últimos 15 min (satélite, precisão de alguns km). null = nenhum a até `radiusKm`. */
+export async function nearestStrike(coords: [number, number], radiusKm = 50): Promise<{ km: number; at: number } | null> {
+  let best: { km: number; at: number } | null = null;
+  for (const t of await recentTimes(15)) {
+    const { c, r, kmPerPx, hit } = await around(realEarthStamp(t), coords[0], coords[1], radiusKm);
+    for (let dy = -Math.ceil(r); dy <= r; dy++) {
+      for (let dx = -Math.ceil(r); dx <= r; dx++) {
+        if (dx * dx + dy * dy > r * r || !hit(Math.floor(c.x + dx), Math.floor(c.y + dy))) continue;
+        const km = Math.hypot(dx, dy) * kmPerPx;
+        if (!best || km < best.km || (km === best.km && t > best.at)) best = { km, at: t };
+      }
+    }
+  }
+  return best;
 }
