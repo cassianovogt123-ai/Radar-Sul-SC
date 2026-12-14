@@ -37,6 +37,7 @@ import {
   trackCellsBetweenFrames,
   evaluateMunicipalityThreat,
 } from './utils/cellTracker';
+import { every } from './utils/refresh';
 
 const BASEMAP_CREDITS: Record<'osm' | 'dark' | 'satellite' | 'topo', string> = {
   osm: '© OpenStreetMap contributors',
@@ -387,10 +388,10 @@ export default function App() {
       }
     };
     run();
-    const id = setInterval(run, 2 * 60000);
+    const stop = every(run, 2 * 60000);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
     };
   }, []);
 
@@ -438,10 +439,10 @@ export default function App() {
         .then((f) => alive && setCityForecasts(f))
         .catch((err) => console.warn('Previsão indisponível:', err));
     load();
-    const id = setInterval(load, 30 * 60 * 1000);
+    const stop = every(load, 15 * 60 * 1000);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
     };
   }, []);
 
@@ -465,6 +466,7 @@ export default function App() {
 
   useEffect(() => {
     loadDefesaCivilAlerts();
+    return every(() => loadDefesaCivilAlerts(), 2 * 60 * 1000);
   }, [loadDefesaCivilAlerts]);
 
   const seenInmetRef = useRef<Set<string> | null>(null);
@@ -485,8 +487,8 @@ export default function App() {
         })
         .catch(() => {});
     check();
-    const id = setInterval(check, 15 * 60 * 1000);
-    return () => clearInterval(id);
+    const stop = every(check, 2 * 60 * 1000);
+    return stop;
   }, []);
 
   const openMunicipality = useCallback(
@@ -527,10 +529,7 @@ export default function App() {
   // Initial load and auto-refresh every 60 seconds
   useEffect(() => {
     fetchLatestRadar();
-    const interval = setInterval(() => {
-      fetchLatestRadar();
-    }, 60 * 1000);
-    return () => clearInterval(interval);
+    return every(() => fetchLatestRadar(), 60 * 1000);
   }, [fetchLatestRadar]);
 
   // Canal do "Alerta extremo" precisa existir antes do aviso com o app fechado disparar

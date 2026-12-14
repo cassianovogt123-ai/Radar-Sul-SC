@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { ArrowDown, ArrowUp, Minus, RefreshCw, X } from 'lucide-react';
 import { HYDRO_STATIONS, HydroSummary, HydroTrend, fetchHydroStation } from '../services/hydro';
+import { every } from '../utils/refresh';
 
-const REFRESH_MS = 10 * 60 * 1000; // a ANA publica a cada 15 min
+const REFRESH_MS = 2 * 60 * 1000; // a ANA publica a cada 15 min
 const STALE_MS = 3 * 3600 * 1000;
 const CENTER: [number, number] = [-26.95, -52.75];
 
@@ -46,8 +47,8 @@ export const HydroView: React.FC = () => {
 
   useEffect(() => {
     load();
-    const id = setInterval(load, REFRESH_MS);
-    return () => clearInterval(id);
+    const stop = every(load, REFRESH_MS);
+    return stop;
   }, [load]);
 
   // Mapa próprio (mesmo fundo escuro do satélite)

@@ -8,7 +8,7 @@ import { DIRECT_MODE } from './radarDirect';
 import { CapAlert, parseCapFeed } from './capAlerts';
 
 export const IDAP_FEED_URL = 'https://idapfile.mdr.gov.br/idap/api/rss/cap';
-const CACHE_MS = 15 * 60 * 1000;
+const CACHE_MS = 60 * 1000;
 
 let cache: { at: number; alerts: CapAlert[] } | null = null;
 let inflight: Promise<CapAlert[]> | null = null;

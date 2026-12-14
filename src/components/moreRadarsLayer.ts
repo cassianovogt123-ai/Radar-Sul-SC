@@ -4,13 +4,14 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { fetchMosaicoSC } from '../services/radarDirect';
+import { every } from '../utils/refresh';
 
 // limites do mosaico no SIFAP (mesmos do server.ts)
 const COMP_BOUNDS: L.LatLngBoundsExpression = [
   [-33.8163446, -58.0651279],
   [-24.7653703, -46.4999942],
 ];
-const REFRESH_MS = 5 * 60000;
+const REFRESH_MS = 2 * 60000;
 const STALE_MS = 60 * 60000;
 
 /** Liga/desliga com a escolha guardada no aparelho (começa desligado). */
@@ -113,10 +114,10 @@ export function useMosaicoSCLayer(
       }
     };
     load();
-    const id = setInterval(load, REFRESH_MS);
+    const stop = every(load, REFRESH_MS);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
       drop();
     };
   }, [map, enabled, center, rangeKm]);
@@ -141,9 +142,9 @@ export function useWorldRadarLayers(map: L.Map | null, enabled: boolean, opacity
     const group = L.layerGroup(layers).addTo(map);
     groupRef.current = group;
     // força buscar a imagem nova (os servidores devolvem sempre a mais recente)
-    const id = setInterval(() => layers.forEach((l) => l.setParams({ t: Date.now() } as any)), REFRESH_MS);
+    const stop = every(() => layers.forEach((l) => l.setParams({ t: Date.now() } as any)), REFRESH_MS);
     return () => {
-      clearInterval(id);
+      stop();
       map.removeLayer(group);
       groupRef.current = null;
     };

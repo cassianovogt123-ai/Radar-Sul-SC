@@ -4,6 +4,7 @@ import { Play, Pause, RefreshCw, AlertTriangle } from 'lucide-react';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { NowcastResult } from '../utils/nowcast';
 import { NowcastControl, formatNowcastLabel } from './NowcastControl';
+import { every } from '../utils/refresh';
 
 // Monitoramento por satélite: GOES-19 (GOES-East). Horários consultados na própria fonte —
 // nenhuma data é inventada.
@@ -332,8 +333,8 @@ export const SatelliteView: React.FC<SatelliteViewProps> = ({ nowcast = null, no
     setTimes([]);
     setStatus('loading');
     loadTimes();
-    const id = setInterval(loadTimes, REFRESH_MS);
-    return () => clearInterval(id);
+    const stop = every(loadTimes, REFRESH_MS);
+    return stop;
   }, [loadTimes]);
 
   // (Re)cria as camadas de cada horário
@@ -413,7 +414,7 @@ export const SatelliteView: React.FC<SatelliteViewProps> = ({ nowcast = null, no
   useEffect(() => {
     if (!isPlaying || times.length < 2) return;
     const id = setInterval(() => setIndex((i) => (i + 1) % times.length), 700);
-    return () => clearInterval(id);
+    return stop;
   }, [isPlaying, times.length]);
 
   const currentTime = times[index];

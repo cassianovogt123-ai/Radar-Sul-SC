@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import L from 'leaflet';
 import { fetchDcscStations, DcscStation } from '../services/dcscStations';
+import { every } from '../utils/refresh';
 
 const STALE_MS = 3 * 3600000;
 const COLORS: [number, string][] = [
@@ -55,10 +56,10 @@ export function useStationsLayer(map: L.Map | null, enabled: boolean): number | 
       }
     };
     load();
-    const id = setInterval(load, 5 * 60000);
+    const stop = every(load, 2 * 60000);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
       map.removeLayer(group);
     };
   }, [map, enabled]);

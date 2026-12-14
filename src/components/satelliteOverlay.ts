@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import L from 'leaflet';
 import { REALEARTH, fetchReadyTimes, realEarthStamp } from './SatelliteView';
+import { every } from '../utils/refresh';
 
 const PRODUCT = 'G19-ABI-FD-BAND13';
 const STALE_MS = 60 * 60000;
@@ -37,10 +38,10 @@ export function useSatelliteOverlay(map: L.Map | null, enabled: boolean): number
       }
     };
     load();
-    const id = setInterval(load, 5 * 60000);
+    const stop = every(load, 2 * 60000);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
       if (layer) map.removeLayer(layer);
     };
   }, [map, enabled]);
