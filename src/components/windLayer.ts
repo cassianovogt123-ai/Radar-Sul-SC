@@ -3,6 +3,7 @@
 // interpolada entre os pontos. Desenho num canvas por cima do mapa, sem mexer nas outras camadas.
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
+import { every } from '../utils/refresh';
 
 const N = 8; // pontos por lado da grade
 const BOX = { s: -31.5, n: -23.5, w: -58.5, e: -48.5 }; // Oeste SC + RS/PR/Misiones/Paraguai
@@ -158,7 +159,7 @@ export function useWindLayer(map: L.Map | null, enabled: boolean, lightMap = fal
 
     resize();
     load();
-    const id = setInterval(load, REFRESH_MS);
+    const stop = every(load, REFRESH_MS);
     // ao mexer o mapa os risquinhos antigos ficariam no lugar errado: limpa e recomeça
     map.on('movestart zoomstart', clear);
     map.on('resize', resize);
@@ -166,7 +167,7 @@ export function useWindLayer(map: L.Map | null, enabled: boolean, lightMap = fal
     return () => {
       alive = false;
       cancelAnimationFrame(raf);
-      clearInterval(id);
+      stop();
       map.off('movestart zoomstart', clear);
       map.off('resize', resize);
       canvas.remove();

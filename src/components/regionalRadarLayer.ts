@@ -6,10 +6,11 @@
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { getText } from './SatelliteView';
+import { every } from '../utils/refresh';
 
 const INDEX = 'https://api.rainviewer.com/public/weather-maps.json';
 const MAX_ZOOM = 7; // limite do plano gratuito; acima disso o Leaflet amplia os quadradinhos
-const REFRESH_MS = 5 * 60000;
+const REFRESH_MS = 2 * 60000;
 
 // Paleta "Universal Blue" do RainViewer (chuva), de 10 a 65 dBZ (tabela oficial da API)
 const UB = 'cec087 d2c48b d6c88f dacc93 ded097 88ddee 6cd1eb 51c5e8 36bae5 1baee2 00a3e0 009ad5 0091ca 0088bf 007fb4 0077aa 0070a3 00699c 006295 005b8e 005588 005180 004e78 004a70 004768 ffee00 ffe000 ffd200 ffc500 ffb700 ffaa00 ff9f00 ff9500 ff8b00 ff8100 ff4400 f23600 e62800 d91b00 cd0d00 c10000 a80000 8f0000 760000 5d0000 ffaaff ff9fff ff95ff ff8bff ff81ff ff77ff ff6cff ff62ff ff58ff ff4eff ffffff'
@@ -155,10 +156,10 @@ export function useRegionalRadarLayer(
       }
     };
     load();
-    const id = setInterval(load, REFRESH_MS);
+    const stop = every(load, REFRESH_MS);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
       if (layer) map.removeLayer(layer);
     };
   }, [map, enabled, center, rangeKm]);

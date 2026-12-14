@@ -6,7 +6,7 @@ import { DIRECT_MODE } from './radarDirect';
 import type { CapAlert } from './capAlerts';
 import { INMET_ALERTS_URL, normalizeInmet } from './inmetParser';
 
-const CACHE_MS = 10 * 60 * 1000;
+const CACHE_MS = 60 * 1000;
 let cache: { at: number; alerts: CapAlert[] } | null = null;
 let inflight: Promise<CapAlert[]> | null = null;
 

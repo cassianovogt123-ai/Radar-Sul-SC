@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import L from 'leaflet';
 import { REALEARTH, getText, parseRealEarthTime, realEarthStamp } from './SatelliteView';
+import { every } from '../utils/refresh';
 
 const PRODUCT = 'glmgroupdensity';
 const MINUTES = 5; // o produto sai a cada 1 min; empilha os últimos 5
@@ -48,10 +49,10 @@ export function useLightningLayer(map: L.Map | null, enabled: boolean): number |
       }
     };
     load();
-    const id = setInterval(load, 2 * 60000);
+    const stop = every(load, 60000);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
       layers.forEach((l) => map.removeLayer(l));
     };
   }, [map, enabled]);

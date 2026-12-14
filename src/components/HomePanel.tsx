@@ -10,6 +10,7 @@ import { HYDRO_STATIONS, HydroSummary, fetchHydroStation } from '../services/hyd
 import { CHAPECO_RADAR_META } from '../cities';
 import { DcscStation, fetchDcscStations } from '../services/dcscStations';
 import { haversineDistanceKm } from '../utils/cellTracker';
+import { every } from '../utils/refresh';
 
 // Tela inicial clara: a cidade escolhida em palavras e blocos que abrem o radar, os rios ou os avisos.
 
@@ -105,16 +106,7 @@ export const HomePanel: React.FC<Props> = (p) => {
     const station = HYDRO_STATIONS[0]; // Rio Uruguai em Itapiranga
     const load = () => fetchHydroStation(station).then(setRiver, () => {});
     load();
-    // A ANA lê a cada 15 min; com o app em segundo plano o relógio para, então relê ao voltar.
-    const id = setInterval(load, 5 * 60 * 1000);
-    const onShow = () => { if (document.visibilityState === 'visible') load(); };
-    document.addEventListener('visibilitychange', onShow);
-    window.addEventListener('focus', onShow);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener('visibilitychange', onShow);
-      window.removeEventListener('focus', onShow);
-    };
+    return every(load, 2 * 60 * 1000);
   }, []);
 
   // Só para o resumo do Windows: estação da Defesa Civil (rajada) e raio mais perto (satélite).
@@ -124,18 +116,18 @@ export const HomePanel: React.FC<Props> = (p) => {
     if (!window.vogtDesktop) return;
     const load = () => fetchDcscStations().then(setStations, () => setStations(null));
     load();
-    const id = setInterval(load, 10 * 60 * 1000);
-    return () => clearInterval(id);
+    const stop = every(load, 2 * 60 * 1000);
+    return stop;
   }, []);
   useEffect(() => {
     if (!window.vogtDesktop) return;
     let alive = true;
     const load = () => nearestStrike(p.cityCoords).then((s) => alive && setStrike(s), () => alive && setStrike(null));
     load();
-    const id = setInterval(load, 2 * 60 * 1000);
+    const stop = every(load, 2 * 60 * 1000);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
     };
   }, [p.cityCoords]);
 
