@@ -237,3 +237,24 @@ export async function fetchLatestRadarData(radar = 'CHP', prod = '0'): Promise<a
   }
   return data;
 }
+
+let lastMosaico: { name: string; imageUrl: string } | null = null;
+
+/** Mosaico da Defesa Civil SC (Chapecó + Lontras + Araranguá, C-MAX): só a imagem mais recente, sem mexer na varredura de Chapecó. */
+export async function fetchMosaicoSC(): Promise<{ imageUrl: string; timestamp: number }> {
+  if (!DIRECT_MODE) {
+    const res = await fetch(apiUrl('/api/radar/sc/latest?radar=COMP&prod=4'));
+    if (!res.ok) throw new Error(`Servidor retornou status ${res.status}`);
+    const f = (await res.json())?.latestFrame;
+    if (!f?.imageUrl) throw new Error('Mosaico sem imagem');
+    return { imageUrl: apiUrl(f.imageUrl), timestamp: f.timestamp };
+  }
+  const list = await getJson(`${SIFAP_BASE}/getUltimasImagens?prod=4&radar=COMP&data=`);
+  if (!Array.isArray(list) || list.length === 0) throw new Error('Mosaico sem imagens');
+  const name = ([...list].sort() as string[]).pop()!;
+  if (lastMosaico?.name !== name) {
+    const raw = await getImageSrc(`${SIFAP_BASE}/getImagem?prod=4&radar=COMP&file=${encodeURIComponent(name)}`);
+    lastMosaico = { name, imageUrl: await makeTransparent(raw).catch(() => raw) };
+  }
+  return { imageUrl: lastMosaico.imageUrl, timestamp: parseSifapFilename(name).timestamp };
+}
