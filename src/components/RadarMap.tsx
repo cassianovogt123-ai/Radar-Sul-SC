@@ -10,6 +10,7 @@ import type { SevereCore } from '../services/severeStorms';
 import { jumpTime, type LightningJump } from '../services/lightningJump';
 import { useLightningLayer } from './lightningLayer';
 import { useRegionalRadarLayer } from './regionalRadarLayer';
+import { useSavedToggle, useMosaicoSCLayer, useWorldRadarLayers } from './moreRadarsLayer';
 import { useWindLayer } from './windLayer';
 import { useSatelliteOverlay } from './satelliteOverlay';
 import { useStationsLayer } from './stationsLayer';
@@ -197,6 +198,11 @@ export const RadarMap: React.FC<RadarMapProps> = ({
   const staAt = useStationsLayer(mapInstance, showSta);
   const windAt = useWindLayer(mapInstance, showWind, baseMapType === 'osm' || baseMapType === 'topo');
   const regionalAt = useRegionalRadarLayer(mapInstance, showRegional && !isNowcast, RADAR_COORDS, radarMeta.rangeKm || 250, opacity / 100);
+  // Mais radares: mosaico SC da Defesa Civil e radares da América do Norte (começam desligados; escolha salva)
+  const [showMosaico, toggleMosaico] = useSavedToggle('mosaicoScOn');
+  const mosaicoAt = useMosaicoSCLayer(mapInstance, showMosaico && !isNowcast, opacity / 100);
+  const [showWorld, toggleWorld] = useSavedToggle('worldRadarOn');
+  useWorldRadarLayers(mapInstance, showWorld && !isNowcast, opacity / 100);
 
   // Tile layer URLs dictionary
   const getTileConfig = (type: 'osm' | 'dark' | 'satellite' | 'topo') => {
@@ -538,6 +544,8 @@ export const RadarMap: React.FC<RadarMapProps> = ({
         <div className="absolute top-[6.75rem] left-3 right-[4.25rem] sm:top-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:max-w-[calc(100%-27rem)] z-[500] flex gap-1.5 overflow-x-auto no-scrollbar pr-6 [mask-image:linear-gradient(to_right,black_80%,transparent)] sm:pr-0 sm:[mask-image:none] sm:flex-wrap sm:justify-center">
           {[
             { on: showRegional, click: toggleRegional, label: '🌎 Outras regiões', at: regionalAt, cls: 'border-sky-300/60 text-sky-100', title: 'Chuva dos radares de outras regiões (RainViewer)' },
+            { on: showMosaico, click: toggleMosaico, label: '🗺️ Mosaico SC', at: mosaicoAt, empty: 'sem imagem agora', cls: 'border-teal-300/60 text-teal-100', title: 'Mosaico da Defesa Civil SC (Chapecó + Lontras + Araranguá)' },
+            { on: showWorld, click: toggleWorld, label: '🌐 Mundo', at: null, empty: 'EUA e Canadá', cls: 'border-indigo-300/60 text-indigo-100', title: 'Radares dos EUA (NEXRAD) e Canadá, aparecem ao levar o mapa até lá' },
             { on: showSta, click: toggleSta, label: '📍 Estações', at: staAt, extra: 'chuva 24 h', cls: 'border-cyan-300/60 text-cyan-100', title: 'Chuva das últimas 24 h nas estações da Defesa Civil (toque numa estação para ver vento e rajada)' },
             { on: showLightning, click: toggleLightning, label: '⚡ Raios', at: lightningAt, extra: 'últimos 5 min', empty: 'nenhum agora', cls: 'border-yellow-300/60 text-yellow-100', title: 'Raios detectados pelo satélite' },
             { on: showWind, click: toggleWind, label: '💨 Vento', at: windAt, cls: 'border-white/50 text-white', title: 'Animação do vento (direção e força reais, Open-Meteo)' },
