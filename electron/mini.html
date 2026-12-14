@@ -24,6 +24,9 @@
   .blk b { font-size: 13px; }
   .blk b.warn { color: #8a5300; }
   .blk span { font-size: 10.5px; color: #5f6670; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lines { background: #fff; border-radius: 10px; padding: 6px 8px; display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; }
+  .lines:empty { display: none; }
+  .lines div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body>
@@ -37,6 +40,7 @@
   </div>
   <div id="city" class="city" title="Abrir o VogtSonar Sul"><small></small><b>Carregando o radar…</b><span></span></div>
   <div id="grid" class="grid"></div>
+  <div id="lines" class="lines"></div>
 </div>
 <script>
   // Mesmas cores do painel claro (HomePanel.tsx).
@@ -64,9 +68,11 @@
     $('grid').replaceChildren(...s.blocks.map((b) => {
       const d = el('div', '', 'blk');
       d.append(el('small', b.label), el('b', b.value, b.warn ? 'warn' : ''), el('span', b.note));
-      d.title = `${b.label}: ${b.value}, ${b.note}`;
+      if (b.extra) d.append(el('span', b.extra));
+      d.title = `${b.label}: ${b.value}, ${b.note}${b.extra ? `, ${b.extra}` : ''}`;
       return d;
     }));
+    $('lines').replaceChildren(...(s.lines || []).map((t) => Object.assign(el('div', t), { title: t })));
     window.vogtDesktop.fitHeight(document.body.scrollHeight);
   });
 </script>

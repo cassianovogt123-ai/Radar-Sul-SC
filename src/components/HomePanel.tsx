@@ -5,9 +5,11 @@ import { MunicipalityProximityStatus } from '../utils/cellTracker';
 import { RainArrival } from '../utils/nowcast';
 import { CityForecast } from '../services/forecast';
 import { CapAlert } from '../services/capAlerts';
-import { LightningJump } from '../services/lightningJump';
+import { LightningJump, nearestStrike } from '../services/lightningJump';
 import { HYDRO_STATIONS, HydroSummary, fetchHydroStation } from '../services/hydro';
 import { CHAPECO_RADAR_META } from '../cities';
+import { DcscStation, fetchDcscStations } from '../services/dcscStations';
+import { haversineDistanceKm } from '../utils/cellTracker';
 
 // Tela inicial clara: a cidade escolhida em palavras e blocos que abrem o radar, os rios ou os avisos.
 
@@ -20,7 +22,9 @@ const TONE = {
 
 const TREND_LABEL = { subindo: 'Subindo', descendo: 'Descendo', estavel: 'Estável' } as const;
 
-const hhmm = (iso: string) => {
+const mm = (v: number) => `${v < 10 ? v.toFixed(1).replace('.', ',') : Math.round(v)} mm`;
+
+const hhmm = (iso: string | number) => {
   const d = new Date(iso);
   return isNaN(d.getTime())
     ? ''
@@ -105,6 +109,28 @@ export const HomePanel: React.FC<Props> = (p) => {
     return () => clearInterval(id);
   }, []);
 
+  // Só para o resumo do Windows: estação da Defesa Civil (rajada) e raio mais perto (satélite).
+  const [stations, setStations] = useState<DcscStation[] | null>(null);
+  const [strike, setStrike] = useState<{ km: number; at: number } | null>(null);
+  useEffect(() => {
+    if (!window.vogtDesktop) return;
+    const load = () => fetchDcscStations().then(setStations, () => setStations(null));
+    load();
+    const id = setInterval(load, 10 * 60 * 1000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (!window.vogtDesktop) return;
+    let alive = true;
+    const load = () => nearestStrike(p.cityCoords).then((s) => alive && setStrike(s), () => alive && setStrike(null));
+    load();
+    const id = setInterval(load, 2 * 60 * 1000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [p.cityCoords]);
+
   const tone = TONE[p.threat?.threatLevel ?? 'verde'];
   const sub = p.threat && p.threat.threatLevel !== 'verde' ? p.threat.threatDescription : null;
   const firstAlert = p.alerts[0];
@@ -130,8 +156,30 @@ export const HomePanel: React.FC<Props> = (p) => {
   const raiosNota = jump ? `perto de ${jump.city}` : fc ? `rajada até ${Math.round(fc.maxGust24h)} km/h` : 'previsão carregando';
   const rio = river?.trend ? TREND_LABEL[river.trend] : '–';
   const rioNota = river?.last?.nivelCm != null ? `${(river.last.nivelCm / 100).toFixed(2).replace('.', ',')} m` : 'sem leitura agora';
+  // Pluviômetro da própria estação do rio: soma a hora até a última leitura, se ela tiver até 90 min.
+  const comChuva = river?.readings.filter((r) => r.chuvaMm != null) ?? [];
+  const ultChuva = comChuva[comChuva.length - 1];
+  const rioChuva =
+    ultChuva && Date.now() - ultChuva.t < 90 * 60000
+      ? `chuva 1 h: ${mm(comChuva.filter((r) => r.t > ultChuva.t - 3600000).reduce((s, r) => s + r.chuvaMm!, 0))}`
+      : null;
   const chuva24 = fc ? `${Math.round(fc.sum24h)} mm` : '–';
   const chuva24Nota = fc?.peakTime ? `mais forte às ${fc.peakTime}` : 'de chuva prevista';
+
+  // Linhas a mais do resumo do Windows; sem dado bom, a linha não aparece.
+  const now = Date.now();
+  const raio = strike && now - strike.at < 15 * 60000
+    ? `Raio mais perto: a uns ${Math.max(1, Math.round(strike.km))} km, há ${Math.max(1, Math.round((now - strike.at) / 60000))} min`
+    : null;
+  const estacao = stations
+    ?.filter((s) => s.rajada != null && now - s.hora < 3600000 && /km\/h|m\/s/i.test(s.ventoUnid))
+    .map((s) => ({ s, km: haversineDistanceKm(p.cityCoords[0], p.cityCoords[1], s.lat, s.lon) }))
+    .filter((x) => x.km <= 20)
+    .sort((a, b) => a.km - b.km)[0]?.s;
+  const rajada = estacao
+    ? `Rajada de vento: ${Math.round(estacao.rajada! * (/m\/s/i.test(estacao.ventoUnid) ? 3.6 : 1))} km/h às ${hhmm(estacao.hora)} (${estacao.nome})`
+    : null;
+  const proximas = fc ? `Próximas 6 h: ${fc.sum6h < 0.2 ? 'sem chuva prevista' : `${mm(fc.sum6h)} de chuva prevista`}` : null;
 
   // Cor do ícone do Windows: o nível do radar, e amarelo no mínimo se vem chuva ou há aviso oficial.
   const baseLevel = p.threat?.threatLevel ?? 'verde';
@@ -147,9 +195,10 @@ export const HomePanel: React.FC<Props> = (p) => {
     blocks: [
       { label: 'Avisos oficiais', value: avisos, note: avisosNota, warn: p.alerts.length > 0 },
       { label: 'Raios', value: raios, note: raiosNota },
-      { label: 'Rio Uruguai', value: rio, note: rioNota },
+      { label: 'Rio Uruguai', value: rio, note: rioNota, extra: rioChuva },
       { label: 'Próximas 24 h', value: chuva24, note: chuva24Nota },
     ],
+    lines: [raio, rajada, proximas].filter(Boolean),
   });
   useEffect(() => {
     window.vogtDesktop?.setSummary(JSON.parse(summary));
@@ -223,6 +272,7 @@ export const HomePanel: React.FC<Props> = (p) => {
             <span className="text-[13px] text-[#5f6670]">Rio Uruguai</span>
             <span className="text-lg font-semibold">{rio}</span>
             <span className="text-[13px] text-[#5f6670]">{rioNota}</span>
+            {rioChuva && <span className="text-[13px] text-[#5f6670]">{rioChuva}</span>}
           </button>
 
           <button onClick={p.onOpenRadar} className={block}>
