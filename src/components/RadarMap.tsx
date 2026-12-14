@@ -200,7 +200,7 @@ export const RadarMap: React.FC<RadarMapProps> = ({
   const regionalAt = useRegionalRadarLayer(mapInstance, showRegional && !isNowcast, RADAR_COORDS, radarMeta.rangeKm || 250, opacity / 100);
   // Mais radares: mosaico SC da Defesa Civil e radares da América do Norte (começam desligados; escolha salva)
   const [showMosaico, toggleMosaico] = useSavedToggle('mosaicoScOn');
-  const mosaicoAt = useMosaicoSCLayer(mapInstance, showMosaico && !isNowcast, opacity / 100);
+  const mosaicoAt = useMosaicoSCLayer(mapInstance, showMosaico && !isNowcast, opacity / 100, RADAR_COORDS, radarMeta.rangeKm || 250);
   const [showWorld, toggleWorld] = useSavedToggle('worldRadarOn');
   useWorldRadarLayers(mapInstance, showWorld && !isNowcast, opacity / 100);
 
