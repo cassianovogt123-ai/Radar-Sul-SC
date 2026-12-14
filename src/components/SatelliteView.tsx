@@ -71,7 +71,7 @@ const PRODUCTS = {
   },
 } as const;
 type ProductId = keyof typeof PRODUCTS;
-type SourceId = 'realearth' | 'gibs';
+export type SourceId = 'realearth' | 'gibs';
 const SOURCE_LABEL: Record<SourceId, string> = {
   realearth: 'GOES-19 · SSEC RealEarth',
   gibs: 'GOES-19 · NASA GIBS / NOAA',
@@ -165,7 +165,7 @@ async function listTimes(source: SourceId, product: ProductId): Promise<number[]
   return expandDomain(domain);
 }
 
-function tileUrl(source: SourceId, product: ProductId, t: number): string {
+export function tileUrl(source: SourceId, product: ProductId, t: number): string {
   const p = PRODUCTS[product];
   if (source === 'realearth') {
     return `${REALEARTH}/tiles/${p.realearth}/${realEarthStamp(t)}/{z}/{x}/{y}.png`;
@@ -213,6 +213,9 @@ async function isFrameComplete(source: SourceId, product: ProductId, t: number):
 }
 
 /** Lista os últimos horários publicados e descarta os que ainda não estão completos. */
+export const nativeZoom = (source: SourceId, product: ProductId) =>
+  source === 'gibs' ? PRODUCTS[product].gibs.maxNativeZoom : PRODUCTS[product].maxNativeZoom;
+
 export async function fetchReadyTimes(source: SourceId, product: ProductId): Promise<number[]> {
   const all = (await listTimes(source, product)).filter((t) => Date.now() - t < 6 * 3600 * 1000);
   // do mais novo para o mais antigo, até achar o primeiro horário completo (no máx. 6 tentativas)
@@ -303,17 +306,18 @@ export const SatelliteView: React.FC<SatelliteViewProps> = ({ nowcast = null, no
   const loadTimes = useCallback(async () => {
     setStatus((s) => (s === 'ok' ? s : 'loading'));
     try {
-      // Fonte mais rápida primeiro; se falhar ou estiver atrás, usa a reserva
+      // NASA GIBS primeiro: não tem limite de uso. O RealEarth é só reserva, porque sem conta ele
+      // cobre os quadradinhos com "Size limit exceeded" quando a tela é grande ou o uso passa da cota.
       let best: { src: SourceId; list: number[] } | null = null;
       let lastErr: any = null;
-      for (const src of ['realearth', 'gibs'] as SourceId[]) {
+      for (const src of ['gibs', 'realearth'] as SourceId[]) {
         try {
           const list = await fetchReadyTimes(src, product);
           if (list.length && (!best || list[list.length - 1] > best.list[best.list.length - 1])) {
             best = { src, list };
           }
-          // RealEarth recente (< 30 min) já é o melhor possível; não precisa consultar o GIBS
-          if (src === 'realearth' && list.length && Date.now() - list[list.length - 1] < 30 * 60000) break;
+          // GIBS com imagem de até 40 min já basta; não precisa gastar a cota do RealEarth
+          if (src === 'gibs' && list.length && Date.now() - list[list.length - 1] < 40 * 60000) break;
         } catch (err) {
           lastErr = err;
         }
