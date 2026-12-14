@@ -2,7 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import { RadarFrame, RadarMetadata } from '../types/radar';
 import { RadarSweepCanvas } from './RadarSweepCanvas';
-import { Crosshair, Plus, Minus } from 'lucide-react';
+import { Crosshair, Plus, Minus, Layers, RefreshCw } from 'lucide-react';
+import { haversineDistanceKm, calculateBearingDeg, bearingToText } from '../utils/cellTracker';
+import { estimateDbzFromRgb } from '../utils/echoAnalyzer';
+import { dbzLabel } from './DbzLegend';
 
 import { MunicipalityProximityStatus, ThreatLevel } from '../utils/cellTracker';
 import { CityForecast, RAIN_LEVEL_LABEL, RainLevel } from '../services/forecast';
@@ -46,6 +49,60 @@ interface RadarMapProps {
   /** Por onde esses núcleos passaram nas últimas horas */
   severeTrack?: SevereCore[];
   lightningJumps?: LightningJump[];
+  onRefresh?: () => void;
+  isRefreshing?: boolean;
+  /** ajustes da tela (feixe, brilho, som, chat) no fim do menu de camadas */
+  menuExtra?: React.ReactNode;
+}
+
+/** Interruptor liga/desliga usado nos menus da tela do radar. */
+export const Toggle: React.FC<{ on: boolean }> = ({ on }) => (
+  <span aria-hidden className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? 'bg-cyan-500' : 'bg-white/15'}`}>
+    <span className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-[#fff] shadow transition-transform ${on ? 'translate-x-5' : ''}`} />
+  </span>
+);
+
+// Ícone de radar no mapa (mesmo desenho do ícone "radar" do lucide)
+const RADAR_SVG =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.07 4.93A10 10 0 0 0 6.99 3.34"/><path d="M4 6h.01"/><path d="M2.29 9.62A10 10 0 1 0 21.31 8.35"/><path d="M16.24 7.76A6 6 0 1 0 8.23 16.67"/><path d="M12 18h.01"/><path d="M17.99 11.66A6 6 0 0 1 15.77 16.67"/><circle cx="12" cy="12" r="2"/><path d="m13.41 10.59 5.66-5.66"/></svg>';
+const radarIcon = (on: boolean) =>
+  L.divIcon({ className: 'radar-tower-pin', html: `<div class="radar-ico${on ? '' : ' radar-ico-off'}">${RADAR_SVG}</div>`, iconSize: [30, 30], iconAnchor: [15, 15] });
+
+// Outros radares da Defesa Civil SC: a chuva deles entra no mapa pelo Mosaico SC
+const OTHER_RADARS: { name: string; coords: [number, number] }[] = [
+  { name: 'Lontras', coords: [-27.22, -49.46] }, // centro da imagem do radar de Lontras no SIFAP
+  { name: 'Araranguá', coords: [-28.93, -49.49] }, // shortcut: posição aproximada (cidade); trocar se aparecer a coordenada oficial
+];
+
+/** Valor em dBZ num ponto da imagem do radar (0 = sem eco; null = fora da imagem). Guarda os pixels da última imagem lida. */
+async function readDbz(
+  cache: { current: { url: string; data: Uint8ClampedArray; w: number; h: number } | null },
+  url: string,
+  bounds: [[number, number], [number, number]],
+  lat: number,
+  lon: number
+): Promise<number | null> {
+  if (cache.current?.url !== url) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.src = url;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    const w = (canvas.width = img.naturalWidth);
+    const h = (canvas.height = img.naturalHeight);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(img, 0, 0);
+    cache.current = { url, data: ctx.getImageData(0, 0, w, h).data, w, h };
+  }
+  const { data, w, h } = cache.current;
+  const [[s, west], [n, east]] = bounds;
+  const merc = (la: number) => Math.log(Math.tan(Math.PI / 4 + (la * Math.PI) / 360)); // o Leaflet estica a imagem em Mercator
+  const x = Math.floor(((lon - west) / (east - west)) * w);
+  const y = Math.floor(((merc(n) - merc(lat)) / (merc(n) - merc(s))) * h);
+  if (x < 0 || y < 0 || x >= w || y >= h) return null;
+  const i = (y * w + x) * 4;
+  if (data[i + 3] < 40) return 0;
+  return estimateDbzFromRgb(data[i], data[i + 1], data[i + 2]);
 }
 
 // Lista das cidades em src/cities.ts (também usada pelo aviso em segundo plano, que não carrega o mapa)
@@ -93,6 +150,9 @@ export const RadarMap: React.FC<RadarMapProps> = ({
   severeCores = [],
   severeTrack = [],
   lightningJumps = [],
+  onRefresh,
+  isRefreshing = false,
+  menuExtra = null,
 }) => {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<L.Map | null>(null);
@@ -259,25 +319,12 @@ export const RadarMap: React.FC<RadarMapProps> = ({
     baseTileLayerRef.current = baseTile;
 
     // 1. Radar Tower Marker (Loteamento Desbravador, Chapecó / SC)
-    const radarTowerIcon = L.divIcon({
-      className: 'radar-tower-pin',
-      html: `
-        <div class="relative flex items-center justify-center">
-          <span class="absolute w-9 h-9 rounded-full bg-cyan-400/20 animate-ping"></span>
-          <span class="absolute w-7 h-7 rounded-full border border-cyan-300/50"></span>
-          <div class="w-4 h-4 rounded-full bg-cyan-300 border-2 border-[#f7f5f0] shadow-[0_0_14px_3px_rgba(46,106,138,0.7)]"></div>
-        </div>
-      `,
-      iconSize: [20, 20],
-      iconAnchor: [10, 10],
-    });
-
     // Longe (zoom < 9) os nomes das cidades sem alerta somem para não se encostarem; o ponto continua
     const markFar = () => map.getContainer().classList.toggle('map-far', map.getZoom() < 9);
     markFar();
     map.on('zoomend', markFar);
 
-    const towerMarker = L.marker(RADAR_COORDS, { icon: radarTowerIcon, zIndexOffset: 1000 }).addTo(map);
+    const towerMarker = L.marker(RADAR_COORDS, { icon: radarIcon(true), zIndexOffset: 1000 }).addTo(map);
     towerMarker.bindPopup(`
       <div class="pop-title">Radar Meteorológico de Chapecó</div>
       <div class="pop-row"><b>Operador</b><span>Defesa Civil SC / Epagri CIRAM</span></div>
@@ -500,6 +547,96 @@ export const RadarMap: React.FC<RadarMapProps> = ({
     };
   }, [mapInstance, lightningJumps]);
 
+  // Outros radares: um toque liga/desliga o Mosaico SC (onde a chuva deles aparece)
+  useEffect(() => {
+    if (!mapInstance) return;
+    const group = L.layerGroup().addTo(mapInstance);
+    for (const r of OTHER_RADARS) {
+      L.marker(r.coords, { icon: radarIcon(showMosaico), zIndexOffset: 900, bubblingMouseEvents: false })
+        .bindTooltip(
+          `<div class="pop-title">Radar de ${r.name}</div><div style="white-space:normal;width:200px">${
+            showMosaico ? 'A chuva dele está no mapa (Mosaico SC). Toque para esconder.' : 'Toque para mostrar a chuva deste radar (Mosaico SC).'
+          }</div>`,
+          { direction: 'top', offset: [0, -14] }
+        )
+        .on('click', () => {
+          if (!showMosaico) mapInstance.flyTo(r.coords, 7, { duration: 1 });
+          toggleMosaico();
+        })
+        .addTo(group);
+    }
+    return () => {
+      mapInstance.removeLayer(group);
+    };
+  }, [mapInstance, showMosaico]);
+
+  // Toque no mapa: valor do radar no ponto, distância e direção a partir do radar, coordenadas
+  const [readout, setReadout] = useState<L.LatLng | null>(null);
+  const pixelCache = useRef<{ url: string; data: Uint8ClampedArray; w: number; h: number } | null>(null);
+  const shownUrl = nowcastImageUrl ?? currentFrame?.imageUrl ?? null;
+  useEffect(() => {
+    if (!mapInstance) return;
+    const onClick = (e: L.LeafletMouseEvent) => setReadout(e.latlng);
+    mapInstance.on('click', onClick);
+    return () => {
+      mapInstance.off('click', onClick);
+    };
+  }, [mapInstance]);
+  useEffect(() => {
+    if (!mapInstance || !readout) return;
+    let cancelled = false;
+    const marker = L.circleMarker(readout, {
+      radius: 7,
+      color: '#2e6a8a',
+      weight: 2.5,
+      fillColor: '#fff',
+      fillOpacity: 0.9,
+      bubblingMouseEvents: false,
+      renderer: alertRenderer(mapInstance),
+    })
+      .on('click', () => setReadout(null))
+      .addTo(mapInstance);
+    const km = haversineDistanceKm(RADAR_COORDS[0], RADAR_COORDS[1], readout.lat, readout.lng);
+    const deg = calculateBearingDeg(RADAR_COORDS[0], RADAR_COORDS[1], readout.lat, readout.lng);
+    const outOfRange = km > (radarMeta.rangeKm || 250);
+    const show = (head: string) =>
+      marker
+        .bindTooltip(
+          `<div class="pop-title" style="margin-bottom:2px">${head}</div>
+          <div>${outOfRange ? 'Fora do alcance do radar de Chapecó' : `${Math.round(km)} km do radar · ${Math.round(deg)}° (${bearingToText(deg)})`}</div>
+          <div style="color:#767c85">${readout.lat.toFixed(4)}, ${readout.lng.toFixed(4)}</div>`,
+          { permanent: true, direction: 'top', offset: [0, -8] }
+        )
+        .openTooltip();
+    if (!shownUrl || outOfRange) show(shownUrl ? 'Sem leitura do radar aqui' : 'Radar sem imagem agora');
+    else {
+      show('Lendo o radar…');
+      readDbz(pixelCache, shownUrl, radarMeta.leafletBounds, readout.lat, readout.lng)
+        .then((dbz) => {
+          if (!cancelled) show(dbz === null ? 'Sem leitura do radar aqui' : dbz === 0 ? 'Sem chuva aqui' : `~${dbz} dBZ · ${dbzLabel(dbz)}`);
+        })
+        .catch(() => {
+          if (!cancelled) show('Não deu para ler o radar');
+        });
+    }
+    return () => {
+      cancelled = true;
+      mapInstance.removeLayer(marker);
+    };
+  }, [mapInstance, readout, shownUrl]);
+
+  // Menu de mapa e camadas (botão redondo no canto de cima)
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const close = (e: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) setIsMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', close);
+    return () => window.removeEventListener('pointerdown', close);
+  }, [isMenuOpen]);
+
   // Recenter helper
   const handleRecenter = () => {
     if (!mapInstance) return;
@@ -527,7 +664,7 @@ export const RadarMap: React.FC<RadarMapProps> = ({
 
       {/* Selo de previsão / passado: deixa claro que o mapa NÃO mostra a varredura mais recente */}
       {isNowcast && nowcastLabel && (
-        <div className="pointer-events-none absolute top-[6.75rem] sm:top-4 left-1/2 -translate-x-1/2 z-[500] max-w-[calc(100%-2rem)]">
+        <div className="pointer-events-none absolute top-[8.25rem] lg:top-20 left-1/2 -translate-x-1/2 z-[500] max-w-[calc(100%-2rem)]">
           <div
             className={`rounded-full border bg-[#f7f5f0]/90 px-3 py-1.5 font-mono text-[11px] font-semibold tracking-wide shadow-lg truncate ${
               nowcastLabel.startsWith('OBSERVADO')
@@ -540,90 +677,104 @@ export const RadarMap: React.FC<RadarMapProps> = ({
         </div>
       )}
 
-      {!isNowcast && (
-        <div className="absolute top-[6.75rem] left-3 right-[4.25rem] sm:top-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:max-w-[calc(100%-27rem)] z-[500] flex gap-1.5 overflow-x-auto no-scrollbar pr-6 [mask-image:linear-gradient(to_right,black_80%,transparent)] sm:pr-0 sm:[mask-image:none] sm:flex-wrap sm:justify-center">
-          {[
-            { on: showRegional, click: toggleRegional, label: '🌎 Outras regiões', at: regionalAt, cls: 'border-sky-300/60 text-sky-100', title: 'Chuva dos radares de outras regiões (RainViewer)' },
-            { on: showMosaico, click: toggleMosaico, label: '🗺️ Mosaico SC', at: mosaicoAt, empty: 'sem imagem agora', cls: 'border-teal-300/60 text-teal-100', title: 'Mosaico da Defesa Civil SC (Chapecó + Lontras + Araranguá)' },
-            { on: showWorld, click: toggleWorld, label: '🌐 Mundo', at: null, empty: 'EUA e Canadá', cls: 'border-indigo-300/60 text-indigo-100', title: 'Radares dos EUA (NEXRAD) e Canadá, aparecem ao levar o mapa até lá' },
-            { on: showSta, click: toggleSta, label: '📍 Estações', at: staAt, extra: 'chuva 24 h', cls: 'border-cyan-300/60 text-cyan-100', title: 'Chuva das últimas 24 h nas estações da Defesa Civil (toque numa estação para ver vento e rajada)' },
-            { on: showLightning, click: toggleLightning, label: '⚡ Raios', at: lightningAt, extra: 'últimos 5 min', empty: 'nenhum agora', cls: 'border-yellow-300/60 text-yellow-100', title: 'Raios detectados pelo satélite' },
-            { on: showWind, click: toggleWind, label: '💨 Vento', at: windAt, cls: 'border-white/50 text-white', title: 'Animação do vento (direção e força reais, Open-Meteo)' },
-            { on: showSat, click: toggleSat, label: '🛰️ Nuvens', at: satAt, cls: 'border-slate-200/60 text-slate-100', title: 'Nuvens do satélite GOES-19 por baixo do radar' },
-          ].map((c) => (
-            <button
-              key={c.label}
-              onClick={c.click}
-              aria-pressed={c.on}
-              title={`${c.on ? 'Esconder' : 'Mostrar'}: ${c.title}`}
-              className={`shrink-0 rounded-full border bg-[#f7f5f0]/90 px-3 py-1.5 text-[12px] font-medium shadow-lg whitespace-nowrap cursor-pointer ${
-                c.on ? c.cls : 'border-white/15 text-slate-400'
-              }`}
-            >
-              {c.label}
-              {c.on && (
-                <span className="ml-1 font-normal opacity-75">
-                  {c.at
-                    ? `${c.extra ? `${c.extra} · ` : ''}${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(c.at))}`
-                    : c.empty || '…'}
-                </span>
-              )}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Mapa e camadas (canto de cima, à direita) */}
+      <div ref={menuRef} className={`absolute top-[4.75rem] right-3 lg:top-7 z-[560] transition-[right] duration-200 ${isChatOpen ? 'sm:right-[25rem]' : 'sm:right-4'}`}>
+        <button
+          onClick={() => setIsMenuOpen(!isMenuOpen)}
+          aria-haspopup="dialog"
+          aria-expanded={isMenuOpen}
+          aria-label="Mapa e camadas"
+          title="Mapa, camadas e ajustes"
+          className={`glass grid place-items-center w-11 h-11 rounded-full cursor-pointer ${isMenuOpen ? 'text-cyan-200 bg-cyan-400/15' : 'text-cyan-300'}`}
+        >
+          <Layers className="w-5 h-5" />
+        </button>
 
-      {/* 3. Map HUD (top-right): zoom + recenter */}
-      <div className={`absolute top-3 right-3 sm:top-4 z-[500] glass rounded-xl p-1 flex flex-col transition-[right] duration-200 ${isChatOpen ? 'sm:right-[25rem]' : 'sm:right-4'}`}>
-        <button
-          onClick={() => mapInstance?.zoomIn()}
-          className="btn btn-icon border-transparent bg-transparent"
-          aria-label="Aproximar"
-          title="Aproximar"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
-        <button
-          onClick={() => mapInstance?.zoomOut()}
-          className="btn btn-icon border-transparent bg-transparent"
-          aria-label="Afastar"
-          title="Afastar"
-        >
-          <Minus className="w-4 h-4" />
-        </button>
-        <div className="h-px bg-white/10 my-1 mx-1.5" />
-        <button
-          onClick={handleRecenter}
-          className="btn btn-icon border-transparent bg-transparent text-cyan-300"
-          aria-label="Centralizar no radar"
-          title="Centralizar no radar de Chapecó"
-        >
-          <Crosshair className="w-4 h-4" />
-        </button>
+        {isMenuOpen && (
+          <div
+            role="dialog"
+            aria-label="Mapa e camadas"
+            className="absolute right-0 top-full mt-2 w-[19rem] max-w-[calc(100vw-1.5rem)] max-h-[calc(100dvh-13rem)] overflow-y-auto glass bg-[#fffdf9]/95 rounded-2xl p-3 flex flex-col gap-3 shadow-xl"
+          >
+            <div>
+              <span className="eyebrow">Mapa</span>
+              <div role="radiogroup" aria-label="Mapa base" className="mt-1.5 grid grid-cols-4 gap-1">
+                {BASEMAP_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.id}
+                    role="radio"
+                    aria-checked={baseMapType === opt.id}
+                    onClick={() => onChangeBaseMap(opt.id)}
+                    title={opt.title}
+                    className={`h-9 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                      baseMapType === opt.id
+                        ? 'bg-cyan-400/20 text-cyan-100 shadow-[inset_0_0_0_1px_rgba(46,106,138,0.4)]'
+                        : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="eyebrow">Camadas</span>
+              <div className="mt-0.5 flex flex-col">
+                {[
+                  { on: showRegional, click: toggleRegional, label: '🌎 Outras regiões', at: regionalAt, desc: 'Chuva dos radares de outras regiões (RainViewer)' },
+                  { on: showMosaico, click: toggleMosaico, label: '🗺️ Mosaico SC', at: mosaicoAt, empty: 'sem imagem agora', desc: 'Radares de Lontras e Araranguá (Defesa Civil SC)' },
+                  { on: showWorld, click: toggleWorld, label: '🌐 Mundo', at: null, empty: 'aparece ao levar o mapa até lá', desc: 'Radares dos EUA e do Canadá' },
+                  { on: showSta, click: toggleSta, label: '📍 Estações', at: staAt, extra: 'chuva 24 h', desc: 'Chuva de 24 h nas estações da Defesa Civil' },
+                  { on: showLightning, click: toggleLightning, label: '⚡ Raios', at: lightningAt, extra: 'últimos 5 min', empty: 'nenhum agora', desc: 'Raios detectados pelo satélite' },
+                  { on: showWind, click: toggleWind, label: '💨 Vento', at: windAt, desc: 'Animação do vento (Open-Meteo)' },
+                  { on: showSat, click: toggleSat, label: '🛰️ Nuvens', at: satAt, desc: 'Nuvens do satélite GOES-19 por baixo do radar' },
+                ].map((c) => (
+                  <button
+                    key={c.label}
+                    onClick={c.click}
+                    role="switch"
+                    aria-checked={c.on}
+                    className="flex items-center justify-between gap-3 py-1.5 text-left cursor-pointer"
+                  >
+                    <span className="min-w-0 leading-tight">
+                      <span className="block text-[13px] font-medium text-slate-100">{c.label}</span>
+                      <span className="block text-[11px] text-slate-400">
+                        {c.on
+                          ? c.at
+                            ? `${c.extra ? `${c.extra} · ` : ''}${new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' }).format(new Date(c.at))}`
+                            : c.empty || 'carregando…'
+                          : c.desc}
+                      </span>
+                    </span>
+                    <Toggle on={c.on} />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {menuExtra}
+          </div>
+        )}
       </div>
 
-      {/* 4. Base map selector (top-left) */}
-      <div
-        role="radiogroup"
-        aria-label="Mapa base"
-        className="absolute top-3 left-3 sm:top-4 sm:left-4 z-[500] glass rounded-xl p-1 flex items-center gap-0.5"
-      >
-        {BASEMAP_OPTIONS.map((opt) => (
-          <button
-            key={opt.id}
-            role="radio"
-            aria-checked={baseMapType === opt.id}
-            onClick={() => onChangeBaseMap(opt.id)}
-            title={opt.title}
-            className={`h-8 px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-              baseMapType === opt.id
-                ? 'bg-cyan-400/20 text-cyan-100 shadow-[inset_0_0_0_1px_rgba(46,106,138,0.4)]'
-                : 'text-slate-300 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            {opt.label}
+      {/* Botões do mapa (lado direito): atualizar, centralizar, aproximar, afastar */}
+      <div className={`absolute bottom-[7.25rem] right-3 sm:bottom-8 z-[500] glass rounded-xl p-1 flex flex-col transition-[right] duration-200 ${isChatOpen ? 'sm:right-[25rem]' : 'sm:right-4'}`}>
+        {onRefresh && (
+          <button onClick={onRefresh} disabled={isRefreshing} className="btn btn-icon border-transparent bg-transparent" aria-label="Atualizar o radar" title="Buscar a imagem mais nova do radar">
+            <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-cyan-300' : ''}`} />
           </button>
-        ))}
+        )}
+        <button onClick={handleRecenter} className="btn btn-icon border-transparent bg-transparent text-cyan-300" aria-label="Centralizar no radar" title="Centralizar no radar de Chapecó">
+          <Crosshair className="w-4 h-4" />
+        </button>
+        <div className="h-px bg-white/10 my-1 mx-1.5" />
+        <button onClick={() => mapInstance?.zoomIn()} className="btn btn-icon border-transparent bg-transparent" aria-label="Aproximar" title="Aproximar">
+          <Plus className="w-4 h-4" />
+        </button>
+        <button onClick={() => mapInstance?.zoomOut()} className="btn btn-icon border-transparent bg-transparent" aria-label="Afastar" title="Afastar">
+          <Minus className="w-4 h-4" />
+        </button>
       </div>
     </div>
   );

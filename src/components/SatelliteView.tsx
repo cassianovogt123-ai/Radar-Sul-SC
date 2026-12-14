@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { Play, Pause, RefreshCw, AlertTriangle } from 'lucide-react';
+import { Play, Pause, RefreshCw, AlertTriangle, Radar, Satellite, Waves, Globe } from 'lucide-react';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { NowcastResult } from '../utils/nowcast';
 import { NowcastControl, formatNowcastLabel } from './NowcastControl';
@@ -11,7 +11,7 @@ import { every } from '../utils/refresh';
 
 export type MonitorMode = 'radar' | 'satelite' | 'rios' | 'copernicus';
 
-/** Alternância Radar / Satélite (mesmo padrão visual do seletor de mapa base). */
+/** Abas no alto da tela: Radar / Satélite / Rios / Sentinel. */
 export const MonitorModeSelector: React.FC<{ value: MonitorMode; onChange: (m: MonitorMode) => void }> = ({
   value,
   onChange,
@@ -19,27 +19,28 @@ export const MonitorModeSelector: React.FC<{ value: MonitorMode; onChange: (m: M
   <div
     role="radiogroup"
     aria-label="Tipo de monitoramento"
-    className="absolute top-14 left-3 sm:top-16 sm:left-4 z-[700] glass rounded-xl p-1 flex items-center gap-0.5"
+    className="absolute top-7 left-1/2 -translate-x-1/2 z-[700] glass rounded-xl p-1 flex items-center gap-0.5"
   >
     {([
-      { id: 'radar', label: 'Radar Chapecó', title: 'Radar meteorológico de Chapecó (Defesa Civil SC)' },
-      { id: 'satelite', label: 'Satélite GOES', title: 'Imagens do satélite GOES-19 (NASA GIBS / NOAA)' },
-      { id: 'rios', label: 'Rios', title: 'Nível dos rios, vazão e chuva (ANA / SGB, telemetria)' },
-      { id: 'copernicus', label: 'Sentinel', title: 'Imagens Sentinel-2 e Landsat (30 m) por data, com % de nuvem' },
-    ] as const).map((opt) => (
+      { id: 'radar', label: 'Radar', Icon: Radar, title: 'Radar meteorológico de Chapecó (Defesa Civil SC)' },
+      { id: 'satelite', label: 'Satélite', Icon: Satellite, title: 'Imagens do satélite GOES-19 (NASA GIBS / NOAA)' },
+      { id: 'rios', label: 'Rios', Icon: Waves, title: 'Nível dos rios, vazão e chuva (ANA / SGB, telemetria)' },
+      { id: 'copernicus', label: 'Sentinel', Icon: Globe, title: 'Imagens Sentinel-2 e Landsat (30 m) por data, com % de nuvem' },
+    ] as const).map(({ id, label, Icon, title }) => (
       <button
-        key={opt.id}
+        key={id}
         role="radio"
-        aria-checked={value === opt.id}
-        onClick={() => onChange(opt.id)}
-        title={opt.title}
-        className={`h-8 px-2 sm:px-3 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-          value === opt.id
+        aria-checked={value === id}
+        onClick={() => onChange(id)}
+        title={title}
+        className={`h-9 px-2 sm:px-3 rounded-lg text-[13px] font-medium transition-colors cursor-pointer inline-flex items-center gap-1.5 ${
+          value === id
             ? 'bg-cyan-400/20 text-cyan-100 shadow-[inset_0_0_0_1px_rgba(46,106,138,0.4)]'
             : 'text-slate-300 hover:text-white hover:bg-white/10'
         }`}
       >
-        {opt.label}
+        <Icon className="w-4 h-4" />
+        {label}
       </button>
     ))}
   </div>
@@ -441,7 +442,7 @@ export const SatelliteView: React.FC<SatelliteViewProps> = ({ nowcast = null, no
       )}
 
       {lead > 0 && nowcast?.ok && (
-        <div className="pointer-events-none absolute top-[6.75rem] sm:top-4 left-1/2 -translate-x-1/2 z-[660] max-w-[calc(100%-2rem)] text-center">
+        <div className="pointer-events-none absolute top-[6.75rem] sm:top-20 left-1/2 -translate-x-1/2 z-[660] max-w-[calc(100%-2rem)] text-center">
           <div className="rounded-full border border-dashed border-amber-300/70 bg-[#f7f5f0]/90 px-3 py-1.5 font-mono text-[11px] font-semibold tracking-wide text-amber-200 shadow-lg truncate">
             {formatNowcastLabel(lead, times[times.length - 1] + lead * 60000)}
           </div>
