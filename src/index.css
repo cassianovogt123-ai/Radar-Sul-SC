@@ -278,3 +278,8 @@ select:focus-visible {
 .radar-ico svg { width: 18px; height: 18px; }
 .radar-ico-off { background: #fff; color: #2e6a8a; border-color: #2e6a8a; }
 .leaflet-tooltip-bottom::before { border-bottom-color: #fffdf9 !important; }
+
+/* Nuvens do satélite por baixo do radar: só cinza, para não parecer chuva */
+.nuvens-cinza {
+  filter: grayscale(1);
+}

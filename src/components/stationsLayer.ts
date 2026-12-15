@@ -45,7 +45,7 @@ export function useStationsLayer(map: L.Map | null, enabled: boolean): number | 
             className: '',
             iconSize: [0, 0],
             html: `<div style="transform:translate(-50%,-50%);display:flex;align-items:center;gap:3px;pointer-events:auto">
-<span style="width:11px;height:11px;border-radius:50%;background:${bg};border:1.5px solid #0f172a;box-shadow:0 0 0 1px #fff8"></span>
+<span style="flex:none;width:11px;height:11px;border-radius:50%;background:${bg};border:1.5px solid #0f172a;box-shadow:0 0 0 1px #fff8"></span>
 <span style="font:700 11px system-ui;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000">${label}</span></div>`,
           });
           L.marker([s.lat, s.lon], { icon, keyboard: false }).bindPopup(popup(s)).addTo(group);

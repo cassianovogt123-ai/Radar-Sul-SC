@@ -1,4 +1,5 @@
 // Nuvens do satélite GOES-19 (infravermelho, banda 13) por baixo do radar, no mesmo mapa.
+// Em cinza: o GIBS pinta as nuvens frias de verde/amarelo/vermelho, que no radar parecem chuva.
 // Como a aba Satélite: NASA GIBS primeiro (sem limite de uso), RealEarth só de reserva.
 import { useEffect, useState } from 'react';
 import L from 'leaflet';
@@ -33,6 +34,7 @@ export function useSatelliteOverlay(map: L.Map | null, enabled: boolean): number
           maxNativeZoom: nativeZoom(src, 'ir'),
           opacity: 0.55,
           zIndex: 120,
+          className: 'nuvens-cinza',
         }).addTo(map);
         if (layer) map.removeLayer(layer);
         layer = next;
