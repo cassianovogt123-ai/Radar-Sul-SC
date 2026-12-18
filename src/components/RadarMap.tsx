@@ -14,7 +14,7 @@ import { jumpTime, type LightningJump } from '../services/lightningJump';
 import { useLightningLayer } from './lightningLayer';
 import { useRegionalRadarLayer } from './regionalRadarLayer';
 import { useSavedToggle, useMosaicoSCLayer, useWorldRadarLayers } from './moreRadarsLayer';
-import { useWindLayer } from './windLayer';
+import { useWindLayer, WIND_LEVELS, WindLevel } from './windLayer';
 import { useSatelliteOverlay } from './satelliteOverlay';
 import { useStationsLayer } from './stationsLayer';
 import { NEARBY_CITIES } from '../cities';
@@ -256,7 +256,25 @@ export const RadarMap: React.FC<RadarMapProps> = ({
       return !v;
     });
   const staAt = useStationsLayer(mapInstance, showSta);
-  const windAt = useWindLayer(mapInstance, showWind, baseMapType === 'osm' || baseMapType === 'topo');
+  // Altitude do vento (começa no chão; escolha salva)
+  const [windLevel, setWindLevel] = useState<WindLevel>(() => {
+    try {
+      const v = localStorage.getItem('windLevel');
+      return WIND_LEVELS.some((l) => l.id === v) ? (v as WindLevel) : '10m';
+    } catch {
+      return '10m';
+    }
+  });
+  const chooseWindLevel = (v: WindLevel) => {
+    setWindLevel(v);
+    try {
+      localStorage.setItem('windLevel', v);
+    } catch {
+      /* sem armazenamento: vale só nesta sessão */
+    }
+  };
+  const wind = useWindLayer(mapInstance, showWind, baseMapType === 'osm' || baseMapType === 'topo', windLevel);
+  const windLevelLabel = WIND_LEVELS.find((l) => l.id === windLevel)!.label;
   const regionalAt = useRegionalRadarLayer(mapInstance, showRegional && !isNowcast, RADAR_COORDS, radarMeta.rangeKm || 250, opacity / 100);
   // Mais radares: mosaico SC da Defesa Civil e radares da América do Norte (começam desligados; escolha salva)
   const [showMosaico, toggleMosaico] = useSavedToggle('mosaicoScOn');
@@ -727,11 +745,38 @@ export const RadarMap: React.FC<RadarMapProps> = ({
                   { on: showWorld, click: toggleWorld, label: '🌐 Mundo', at: null, empty: 'aparece ao levar o mapa até lá', desc: 'Radares dos EUA e do Canadá' },
                   { on: showSta, click: toggleSta, label: '📍 Estações', at: staAt, extra: 'chuva 24 h', desc: 'Chuva de 24 h nas estações da Defesa Civil' },
                   { on: showLightning, click: toggleLightning, label: '⚡ Raios', at: lightningAt, extra: 'últimos 5 min', empty: 'nenhum agora', desc: 'Raios detectados pelo satélite' },
-                  { on: showWind, click: toggleWind, label: '💨 Vento', at: windAt, desc: 'Animação do vento (Open-Meteo)' },
+                  {
+                    on: showWind,
+                    click: toggleWind,
+                    label: '💨 Vento',
+                    at: wind.at,
+                    extra: wind.center ? `${windLevelLabel} · ${wind.center}` : windLevelLabel,
+                    desc: 'Animação do vento (Open-Meteo)',
+                    after: (
+                      <div role="radiogroup" aria-label="Altitude do vento" className="mb-1.5 grid grid-cols-5 gap-1">
+                        {WIND_LEVELS.map((l) => (
+                          <button
+                            key={l.id}
+                            role="radio"
+                            aria-checked={windLevel === l.id}
+                            onClick={() => chooseWindLevel(l.id)}
+                            title={l.title}
+                            className={`h-8 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+                              windLevel === l.id
+                                ? 'bg-cyan-400/20 text-cyan-100 shadow-[inset_0_0_0_1px_rgba(46,106,138,0.4)]'
+                                : 'bg-white/5 text-slate-300 hover:bg-white/10'
+                            }`}
+                          >
+                            {l.label}
+                          </button>
+                        ))}
+                      </div>
+                    ),
+                  },
                   { on: showSat, click: toggleSat, label: '🛰️ Nuvens', at: satAt, desc: 'Nuvens do satélite GOES-19 por baixo do radar' },
                 ].map((c) => (
+                  <React.Fragment key={c.label}>
                   <button
-                    key={c.label}
                     onClick={c.click}
                     role="switch"
                     aria-checked={c.on}
@@ -749,6 +794,8 @@ export const RadarMap: React.FC<RadarMapProps> = ({
                     </span>
                     <Toggle on={c.on} />
                   </button>
+                  {c.on && 'after' in c && c.after}
+                  </React.Fragment>
                 ))}
               </div>
             </div>
