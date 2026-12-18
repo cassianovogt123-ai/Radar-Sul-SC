@@ -1,5 +1,5 @@
 // Animação do vento (estilo Windy): risquinhos que andam na direção e na velocidade do vento real.
-// Dados: Open-Meteo (vento a 10 m, valor atual) numa grade de 8×8 pontos sobre a região,
+// Dados: Open-Meteo (vento na altitude escolhida, valor atual) numa grade de 8×8 pontos sobre a região,
 // interpolada entre os pontos. Desenho num canvas por cima do mapa, sem mexer nas outras camadas.
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
@@ -8,6 +8,23 @@ import { every } from '../utils/refresh';
 const N = 8; // pontos por lado da grade
 const BOX = { s: -31.5, n: -23.5, w: -58.5, e: -48.5 }; // Oeste SC + RS/PR/Misiones/Paraguai
 const REFRESH_MS = 60 * 60 * 1000; // o "agora" do Open-Meteo muda a cada 15 min; 1 h basta e poupa a cota grátis
+
+// Altitudes oferecidas: 10 m do chão e níveis de pressão (altura aproximada no rótulo).
+// scale: no alto o vento é bem mais forte; divide a velocidade do desenho para não virar borrão.
+export const WIND_LEVELS = [
+  { id: '10m', label: 'Chão', title: '10 m do chão', scale: 1 },
+  { id: '850hPa', label: '1,5 km', title: '850 hPa (~1,5 km)', scale: 1.5 },
+  { id: '700hPa', label: '3 km', title: '700 hPa (~3 km)', scale: 2 },
+  { id: '500hPa', label: '5,5 km', title: '500 hPa (~5,5 km)', scale: 2.5 },
+  { id: '250hPa', label: '10 km', title: '250 hPa (~10 km, corrente de jato)', scale: 4 },
+] as const;
+export type WindLevel = (typeof WIND_LEVELS)[number]['id'];
+
+/** De onde o vento vem, em 8 pontos (N, NE, L, SE, S, SO, O, NO). */
+export function windFrom(u: number, v: number): string {
+  const deg = ((Math.atan2(-u, -v) * 180) / Math.PI + 360) % 360;
+  return ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(deg / 45) % 8];
+}
 
 export interface WindGrid {
   u: Float32Array; // km/h para leste
@@ -18,7 +35,12 @@ export interface WindGrid {
 const lat = (i: number) => BOX.s + ((BOX.n - BOX.s) * i) / (N - 1);
 const lon = (j: number) => BOX.w + ((BOX.e - BOX.w) * j) / (N - 1);
 
-export async function fetchWindGrid(): Promise<WindGrid> {
+// grade já baixada por altitude: trocar de altitude e voltar não gasta a cota grátis de novo
+const cache = new Map<string, WindGrid>();
+
+export async function fetchWindGrid(level: WindLevel = '10m'): Promise<WindGrid> {
+  const hit = cache.get(level);
+  if (hit && Date.now() - hit.at < 15 * 60 * 1000) return hit;
   const lats: string[] = [];
   const lons: string[] = [];
   for (let i = 0; i < N; i++)
@@ -28,7 +50,7 @@ export async function fetchWindGrid(): Promise<WindGrid> {
     }
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${lats.join(',')}&longitude=${lons.join(',')}` +
-    `&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=UTC`;
+    `&current=wind_speed_${level},wind_direction_${level}&wind_speed_unit=kmh&timezone=UTC`;
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
   const json = await res.json();
@@ -36,13 +58,15 @@ export async function fetchWindGrid(): Promise<WindGrid> {
   const u = new Float32Array(N * N);
   const v = new Float32Array(N * N);
   list.forEach((p: any, k: number) => {
-    const s = Number(p?.current?.wind_speed_10m) || 0;
+    const s = Number(p?.current?.[`wind_speed_${level}`]) || 0;
     // direção = de onde o vento VEM; o risquinho anda para o lado oposto
-    const d = ((Number(p?.current?.wind_direction_10m) || 0) * Math.PI) / 180;
+    const d = ((Number(p?.current?.[`wind_direction_${level}`]) || 0) * Math.PI) / 180;
     u[k] = -s * Math.sin(d);
     v[k] = -s * Math.cos(d);
   });
-  return { u, v, at: Date.now() };
+  const g = { u, v, at: Date.now() };
+  cache.set(level, g);
+  return g;
 }
 
 /** Vento interpolado (km/h, leste e norte) num ponto; null fora da grade. */
@@ -59,9 +83,16 @@ export function windAt(g: WindGrid, la: number, lo: number): [number, number] | 
   return [mix(g.u), mix(g.v)];
 }
 
-/** Liga a animação; devolve a hora dos dados (ou null). */
-export function useWindLayer(map: L.Map | null, enabled: boolean, lightMap = false): number | null {
+/** Liga a animação; devolve a hora dos dados e o vento no centro do mapa (ex.: "do NE, 25 km/h"). */
+export function useWindLayer(
+  map: L.Map | null,
+  enabled: boolean,
+  lightMap = false,
+  level: WindLevel = '10m',
+): { at: number | null; center: string | null } {
   const [at, setAt] = useState<number | null>(null);
+  const [center, setCenter] = useState<string | null>(null);
+  const scale = WIND_LEVELS.find((l) => l.id === level)?.scale ?? 1;
   // mapa claro (Ruas, Relevo): risquinhos escuros; mapa escuro/satélite: claros. Trocar não reinicia a animação.
   const lightRef = useRef(lightMap);
   lightRef.current = lightMap;
@@ -69,6 +100,7 @@ export function useWindLayer(map: L.Map | null, enabled: boolean, lightMap = fal
   useEffect(() => {
     if (!map || !enabled) {
       setAt(null);
+      setCenter(null);
       return;
     }
     const box = map.getContainer();
@@ -124,11 +156,11 @@ export function useWindLayer(map: L.Map | null, enabled: boolean, lightMap = fal
           continue;
         }
         const speed = Math.hypot(wv[0], wv[1]);
-        // 0,04 px por km/h a cada quadro: 25 km/h ≈ 1 px/quadro (~60 px/s)
-        const nx = p.x + wv[0] * 0.04;
-        const ny = p.y - wv[1] * 0.04;
-        // mais forte = mais claro e mais amarelado
-        const t = Math.min(1, speed / 60);
+        // no chão 0,04 px por km/h a cada quadro: 25 km/h ≈ 1 px/quadro (~60 px/s); no alto, dividido por scale
+        const nx = p.x + (wv[0] * 0.04) / scale;
+        const ny = p.y - (wv[1] * 0.04) / scale;
+        // mais forte (para aquela altitude) = mais claro e mais amarelado
+        const t = Math.min(1, speed / (60 * scale));
         ctx.strokeStyle = lightRef.current
           ? // azul-marinho (fraco) → vermelho-escuro (forte)
             `rgba(${Math.round(30 + 150 * t)},${Math.round(41 - 15 * t)},${Math.round(90 - 60 * t)},${0.6 + 0.35 * t})`
@@ -143,18 +175,27 @@ export function useWindLayer(map: L.Map | null, enabled: boolean, lightMap = fal
       }
     };
 
+    const updateCenter = () => {
+      const c = map.getCenter();
+      const wv = grid && windAt(grid, c.lat, c.lng);
+      setCenter(wv ? `do ${windFrom(wv[0], wv[1])}, ${Math.round(Math.hypot(wv[0], wv[1]))} km/h` : null);
+    };
     const load = () =>
-      fetchWindGrid()
+      fetchWindGrid(level)
         .then((g) => {
           if (!alive) return;
           grid = g;
           setAt(g.at);
+          updateCenter();
         })
         .catch(() => {
           // sem dados: não anima vento antigo/inventado
           grid = null;
           clear();
-          if (alive) setAt(null);
+          if (alive) {
+            setAt(null);
+            setCenter(null);
+          }
         });
 
     resize();
@@ -162,6 +203,7 @@ export function useWindLayer(map: L.Map | null, enabled: boolean, lightMap = fal
     const stop = every(load, REFRESH_MS);
     // ao mexer o mapa os risquinhos antigos ficariam no lugar errado: limpa e recomeça
     map.on('movestart zoomstart', clear);
+    map.on('moveend', updateCenter);
     map.on('resize', resize);
     raf = requestAnimationFrame(frame);
     return () => {
@@ -169,10 +211,11 @@ export function useWindLayer(map: L.Map | null, enabled: boolean, lightMap = fal
       cancelAnimationFrame(raf);
       stop();
       map.off('movestart zoomstart', clear);
+      map.off('moveend', updateCenter);
       map.off('resize', resize);
       canvas.remove();
     };
-  }, [map, enabled]);
+  }, [map, enabled, level, scale]);
 
-  return at;
+  return { at, center };
 }
