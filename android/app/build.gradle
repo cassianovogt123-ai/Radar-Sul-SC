@@ -17,19 +17,18 @@ android {
         }
     }
     signingConfigs {
-        // Chave fixa do projeto: permite instalar atualizações por cima sem desinstalar.
-        // Para a Play Store, use uma chave própria via variáveis KEYSTORE_FILE/KEYSTORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD.
+        // A chave fica fora do código: o GitHub Actions cria o arquivo a partir do secret KEYSTORE_BASE64
+        // e passa KEYSTORE_FILE/KEYSTORE_PASSWORD. Sem isso, o APK release sai sem assinatura e o build falha.
         radar {
-            storeFile file(System.getenv("KEYSTORE_FILE") ?: "radar-release.keystore")
-            storePassword System.getenv("KEYSTORE_PASSWORD") ?: "radarchapeco"
-            keyAlias System.getenv("KEY_ALIAS") ?: "radar"
-            keyPassword System.getenv("KEY_PASSWORD") ?: "radarchapeco"
+            if (System.getenv("KEYSTORE_FILE")) {
+                storeFile file(System.getenv("KEYSTORE_FILE"))
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS") ?: "radar"
+                keyPassword System.getenv("KEY_PASSWORD") ?: System.getenv("KEYSTORE_PASSWORD")
+            }
         }
     }
     buildTypes {
-        debug {
-            signingConfig signingConfigs.radar
-        }
         release {
             signingConfig signingConfigs.radar
             minifyEnabled false
